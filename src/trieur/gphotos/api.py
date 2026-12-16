@@ -91,9 +91,36 @@ class AnalysisResult:
     direct: dict[str, DirectResult] = field(default_factory=dict)
 
 
+_KEPT = "(g.color='grey' OR ci.decision IN ('protect','exclude'))"
+# SQL of each plain category (same rules as dryrun.category_of)
+CATEGORY_SQL = {
+    "cat_kept": _KEPT,
+    "cat_ready": f"(g.color='green' AND NOT {_KEPT})",
+    "cat_unchecked": f"(g.color<>'green' AND NOT {_KEPT} AND g.level=5 AND g.export_bytes=0)",
+    "cat_blocked": f"(g.color<>'green' AND NOT {_KEPT} AND g.level=1)",
+    "cat_missing": f"(g.color<>'green' AND NOT {_KEPT} AND g.level=5 AND g.export_bytes>0)",
+    "cat_review": f"(g.color<>'green' AND NOT {_KEPT} AND g.level IN (2,3,4))",
+}
+
+
+def row_category(r: dict[str, Any]) -> str:
+    """Plain category of a result row (mirror of CATEGORY_SQL)."""
+    if r.get("color") == "grey" or r.get("decision") in ("protect", "exclude"):
+        return "cat_kept"
+    if r.get("color") == "green":
+        return "cat_ready"
+    level = int(r.get("level") or 5)
+    if level == 1:
+        return "cat_blocked"
+    if level == 5:
+        return "cat_unchecked" if not int(r.get("export_bytes") or 0) else "cat_missing"
+    return "cat_review"
+
+
 @dataclass(frozen=True)
 class ResultQuery:
     account_id: int | None = None
+    category: str = ""  # one of CATEGORY_SQL, "" = all
     search: str = ""
     colors: tuple[str, ...] = ()
     levels: tuple[int, ...] = ()
@@ -292,6 +319,8 @@ class GPhotosEngine:
             params += list(q.levels)
         if q.eligible_only:
             where.append("g.eligible=1")
+        if q.category in CATEGORY_SQL:
+            where.append(CATEGORY_SQL[q.category])
         return " AND ".join(where), params
 
     def count_results(self, q: ResultQuery) -> int:
@@ -320,6 +349,7 @@ class GPhotosEngine:
         for r in rows:
             d = dict(r)
             d["results"] = json.loads(r["results_json"])
+            d["category"] = row_category(d)
             out.append(d)
         return out
 

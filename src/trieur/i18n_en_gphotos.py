@@ -623,4 +623,50 @@ EN_GPHOTOS: dict[str, str] = {
     'Bon compte': 'Right account',
     '{} vignette(s), {} avec une date lisible': '{} tile(s), {} with a readable date',
     'plusieurs adresses sur la page : {}': 'several addresses on the page: {}',
+    # plain categories
+    "Sauvegardés à l'identique": 'Backed up identically',
+    'Une copie exacte, octet pour octet, est sur vos disques et toutes les règles de sécurité '
+    'sont remplies. Ils peuvent aller à la corbeille Google Photos.':
+        'An exact, byte-for-byte copy is on your drives and every safety rule is met. They can '
+        'go to the Google Photos trash.',
+    'Copie identique, mais gardés': 'Identical copy, but kept',
+    'Une copie exacte existe sur vos disques, mais une règle bloque (par exemple pas de '
+    'deuxième copie sur un autre disque, ou fichier ambigu). Ils restent dans Google Photos.':
+        'An exact copy exists on your drives, but a rule blocks it (for example no second copy '
+        'on another drive, or an ambiguous file). They stay in Google Photos.',
+    'Ressemblants, à vérifier par vous': 'Similar, for you to check',
+    "Une photo semblable existe sur vos disques (même image réencodée, même date…) sans être "
+    "identique. Rien n'est supprimé sans votre décision dans « Revue manuelle ».":
+        'A similar photo exists on your drives (same picture re-encoded, same date…) but not an '
+        'identical one. Nothing is deleted without your decision in "Manual review".',
+    'Absents de vos disques': 'Not on your drives',
+    "Aucune copie trouvée sur vos disques : ils restent dans Google Photos. Vous pouvez les "
+    "importer dans votre bibliothèque depuis l'onglet Résultats.":
+        'No copy found on your drives: they stay in Google Photos. You can import them into '
+        'your library from the Results tab.',
+    'Pas comparés': 'Not compared',
+    "Mode direct : aucune photo de vos disques n'a la même date, ils n'ont donc pas été "
+    "téléchargés pour comparaison. Ils restent dans Google Photos.":
+        'Direct mode: no photo on your drives has the same date, so they were not downloaded '
+        'for comparison. They stay in Google Photos.',
+    'Exclus ou protégés': 'Excluded or protected',
+    'Hors des dates choisies, protégés ou exclus par vous : ils restent dans Google Photos.':
+        'Outside the chosen dates, protected or excluded by you: they stay in Google Photos.',
+    'Masquer les chiffres détaillés': 'Hide the detailed figures',
+    'Afficher les chiffres détaillés': 'Show the detailed figures',
+    'Google Photos : {} élément(s) analysé(s). Vos disques : {} fichier(s), {}. Peut aller à '
+    'la corbeille : {} élément(s), environ {}.':
+        'Google Photos: {} item(s) analysed. Your drives: {} file(s), {}. Can go to the trash: '
+        '{} item(s), about {}.',
+    "Aucune analyse pour l'instant : lancez l'analyse.": 'No analysis yet: run the analysis.',
+    "L'analyse fait l'inventaire de Google Photos (navigateur ou exports Takeout), lit vos "
+    "disques, compare tout et prépare une simulation par compte. Elle ne supprime, ne déplace "
+    "et ne modifie rien.":
+        'The analysis takes the Google Photos inventory (browser or Takeout exports), reads '
+        'your drives, compares everything and prepares one dry run per account. It deletes, '
+        'moves and changes nothing.',
+    'Voir la liste': 'See the list',
+    'Toutes les situations': 'All situations',
+    'Situation': 'Situation',
+    'Détail': 'Detail',
 }

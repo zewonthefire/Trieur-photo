@@ -27,7 +27,25 @@ STAT_KEYS = (
     "candidates", "missing", "protected", "ambiguous", "backup_failed", "cloud_identified",
     "eligible", "eligible_bytes", "export_bytes", "manual_review", "manual_approved",
     "excluded", "items",
+    # plain categories, disjoint, summing to "items" (dashboard)
+    "cat_ready", "cat_blocked", "cat_review", "cat_missing", "cat_unchecked", "cat_kept",
 )
+
+
+def category_of(ev: ItemEvaluation) -> str:
+    """Where an item stands, in one word the dashboard explains."""
+    it = ev.item
+    if ev.color == Color.GREY or it.decision in (Decision.PROTECT, Decision.EXCLUDE):
+        return "cat_kept"
+    if ev.color == Color.GREEN:
+        return "cat_ready"
+    if not it.files:
+        return "cat_unchecked"  # direct mode: no local file at that date, not downloaded
+    if it.level is MatchLevel.EXACT:
+        return "cat_blocked"
+    if it.level is MatchLevel.NONE:
+        return "cat_missing"
+    return "cat_review"
 
 
 class ApprovalError(Exception):
@@ -96,6 +114,7 @@ def compute_stats(gp: GPStore, account_id: int, evaluations: list[ItemEvaluation
         if it.state != "present":
             continue
         s["items"] += 1
+        s[category_of(ev)] += 1
         lvl = it.level
         s[{MatchLevel.EXACT: "exact", MatchLevel.PIXELS: "visual",
            MatchLevel.PERCEPTUAL: "probable", MatchLevel.METADATA: "candidates",

@@ -7,7 +7,7 @@ from datetime import datetime
 from typing import Any
 
 from PySide6.QtCore import QAbstractTableModel, QModelIndex, QPersistentModelIndex, Qt, Signal
-from PySide6.QtGui import QPixmap
+from PySide6.QtGui import QColor, QPixmap
 from PySide6.QtWidgets import (
     QAbstractItemView,
     QCheckBox,
@@ -26,6 +26,9 @@ from PySide6.QtWidgets import (
 from trieur.gphotos.api import GPhotosEngine, ResultQuery
 from trieur.gui.common import tr
 from trieur.gui.gphotos.common import (
+    CATEGORIES,
+    CATEGORY_COLOR,
+    CATEGORY_TITLE,
     COLOR_ICON,
     backup_status,
     color_label,
@@ -35,7 +38,8 @@ from trieur.gui.gphotos.common import (
 )
 
 COLUMNS = (
-    ("color", "État"), ("title", "Nom d'origine"), ("taken_ts", "Date de prise de vue"),
+    ("category", "Situation"), ("color", "Détail"), ("title", "Nom d'origine"),
+    ("taken_ts", "Date de prise de vue"),
     ("local", "Chemin local"), ("url", "Référence Google Photos"),
     ("local_size", "Taille locale"), ("export_bytes", "Taille exportée"),
     ("level", "Type de correspondance"), ("backup", "Sauvegarde"),
@@ -99,9 +103,14 @@ class ResultsModel(QAbstractTableModel):
         if r is None:
             return None
         key = COLUMNS[index.column()][0]
+        if role == Qt.ItemDataRole.ForegroundRole and key == "category":
+            return QColor(CATEGORY_COLOR.get(r.get("category", ""), "#000000"))
         if role == Qt.ItemDataRole.ForegroundRole and key in ("color", "eligible"):
             return qcolor(r["color"])
         if role == Qt.ItemDataRole.ToolTipRole:
+            if key == "category":
+                return next((tr(e) for k, _c, _t, e in CATEGORIES if k == r.get("category")),
+                            "")
             if key in ("color", "eligible"):
                 return color_label(r["color"])
             if key == "local":
@@ -109,6 +118,8 @@ class ResultsModel(QAbstractTableModel):
             return None
         if role != Qt.ItemDataRole.DisplayRole:
             return None
+        if key == "category":
+            return CATEGORY_TITLE.get(r.get("category", ""), "")
         if key == "color":
             return f"{COLOR_ICON.get(r['color'], '')} {color_label(r['color'])}"
         if key == "title":
@@ -166,8 +177,13 @@ class ResultsPage(QWidget):
         for lv in range(1, 6):
             self.level.addItem(level_label(lv), lv)
         self.colors: dict[str, QCheckBox] = {}
+        self.category = QComboBox()
+        self.category.addItem(tr("Toutes les situations"), "")
+        for key, _c, title, _e in CATEGORIES:
+            self.category.addItem(tr(title), key)
         bar.addWidget(QLabel(tr("Compte :")))
         bar.addWidget(self.account)
+        bar.addWidget(self.category)
         bar.addWidget(self.search, 1)
         bar.addWidget(self.level)
         for c in ("green", "orange", "red", "grey", "blue"):
@@ -218,10 +234,27 @@ class ResultsPage(QWidget):
         lay.addLayout(foot)
         self.search.returnPressed.connect(self.apply)
         self.level.currentIndexChanged.connect(self.apply)
+        self.category.currentIndexChanged.connect(self.apply)
         self.account.currentIndexChanged.connect(self.apply)
         self.only_eligible.toggled.connect(self.apply)
         sel = self.table.selectionModel()
         sel.currentRowChanged.connect(self._show)
+
+    def show_category(self, key: str) -> None:
+        """Only that situation, every other filter cleared."""
+        for w in (self.level, self.category, self.search, self.only_eligible,
+                  *self.colors.values()):
+            w.blockSignals(True)
+        self.level.setCurrentIndex(0)
+        self.search.clear()
+        self.only_eligible.setChecked(False)
+        for cb in self.colors.values():
+            cb.setChecked(False)
+        self.category.setCurrentIndex(max(0, self.category.findData(key)))
+        for w in (self.level, self.category, self.search, self.only_eligible,
+                  *self.colors.values()):
+            w.blockSignals(False)
+        self.apply()
 
     def set_accounts(self, accounts: list[tuple[int, str]]) -> None:
         self.account.blockSignals(True)
@@ -239,6 +272,7 @@ class ResultsPage(QWidget):
         return ResultQuery(account_id=acc or None, search=self.search.text().strip(),
                            colors=tuple(c for c, cb in self.colors.items() if cb.isChecked()),
                            levels=(lv,) if lv else (), eligible_only=self.only_eligible.isChecked(),
+                           category=str(self.category.currentData() or ""),
                            sort=self.model.query.sort, descending=self.model.query.descending)
 
     def apply(self) -> None:

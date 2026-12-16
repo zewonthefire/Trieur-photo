@@ -239,3 +239,19 @@ def test_connection_test_button(qtbot, space, monkeypatch) -> None:  # type: ign
     idle(qtbot, s)
     assert shown and "✔ Compte connecté" in shown[0] and "✘" not in shown[0]
     assert fake.trash_calls == []
+
+
+def test_dashboard_categories_are_disjoint_and_open_the_list(qtbot, space) -> None:  # type: ignore[no-untyped-def]
+    s, g, _acc = space
+    s.dashboard.analyze_btn.click()
+    idle(qtbot, s)
+    stats = g.dashboard()["stats"]
+    cats = {k: int(stats[k]) for k in ("cat_ready", "cat_blocked", "cat_review", "cat_missing",
+                                       "cat_unchecked", "cat_kept")}
+    assert sum(cats.values()) == stats["items"] and cats["cat_ready"] == 4
+    assert cats["cat_missing"] == 2
+    assert s.dashboard.cat_values["cat_ready"].text() == "4"
+    assert "Peut aller à la corbeille : 4" in s.dashboard.summary.text()
+    s.dashboard.category_requested.emit("cat_missing")
+    assert s.tabs.currentWidget() is s.results and s.results.model.total == 2
+    assert s.results.model.row(0)["category"] == "cat_missing"  # type: ignore[index]

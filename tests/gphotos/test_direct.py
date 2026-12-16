@@ -166,6 +166,8 @@ def test_direct_analysis_proves_exact_copies_and_changes_nothing(direct_world,
     assert c["downloaded_files"] == 6  # the motion photo gives two files
     dr = res.dry_runs[0]
     assert dr.stats["eligible"] == 4, dr.stats  # 3 photos + the motion photo
+    assert dr.stats["cat_ready"] == 4 and dr.stats["cat_unchecked"] == 1  # cloud-only item
+    assert dr.stats["cat_review"] == 1  # the re-encoded photo
     assert {lib: tree_digest(tmp_path / lib) for lib in ("lib1", "lib2")} == before
     assert fake.trash_calls == []
     # every original went through the guarded staging folder and was deleted at once

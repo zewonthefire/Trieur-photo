@@ -21,6 +21,30 @@ def color_label(color: str) -> str:
             "blue": tr("En attente de traitement")}.get(color, color)
 
 
+# Plain categories: (key, colour, title, explanation), same order on every screen.
+CATEGORIES = (
+    ("cat_ready", "#2e7d32", "Sauvegardés à l'identique",
+     "Une copie exacte, octet pour octet, est sur vos disques et toutes les règles de "
+     "sécurité sont remplies. Ils peuvent aller à la corbeille Google Photos."),
+    ("cat_blocked", "#9e9d24", "Copie identique, mais gardés",
+     "Une copie exacte existe sur vos disques, mais une règle bloque (par exemple pas de "
+     "deuxième copie sur un autre disque, ou fichier ambigu). Ils restent dans Google Photos."),
+    ("cat_review", "#ef6c00", "Ressemblants, à vérifier par vous",
+     "Une photo semblable existe sur vos disques (même image réencodée, même date…) sans être "
+     "identique. Rien n'est supprimé sans votre décision dans « Revue manuelle »."),
+    ("cat_missing", "#c62828", "Absents de vos disques",
+     "Aucune copie trouvée sur vos disques : ils restent dans Google Photos. Vous pouvez les "
+     "importer dans votre bibliothèque depuis l'onglet Résultats."),
+    ("cat_unchecked", "#1565c0", "Pas comparés",
+     "Mode direct : aucune photo de vos disques n'a la même date, ils n'ont donc pas été "
+     "téléchargés pour comparaison. Ils restent dans Google Photos."),
+    ("cat_kept", "#757575", "Exclus ou protégés",
+     "Hors des dates choisies, protégés ou exclus par vous : ils restent dans Google Photos."),
+)
+CATEGORY_TITLE = {k: t for k, _c, t, _e in CATEGORIES}
+CATEGORY_COLOR = {k: c for k, c, _t, _e in CATEGORIES}
+
+
 def qcolor(color: str) -> QColor:
     return QColor(COLOR_HEX.get(color, "#000000"))
 

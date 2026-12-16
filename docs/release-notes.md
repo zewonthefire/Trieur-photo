@@ -10,6 +10,12 @@
   détectée sur la page (français ou anglais, quel que soit le réglage), le compte est
   aussi reconnu sous d'autres libellés, et l'application attend que le menu du compte
   soit affiché (jusqu'à 15 s).
+- **Tableau de bord en clair** : chaque élément de Google Photos est rangé dans une seule
+  situation, expliquée en une phrase : *Sauvegardés à l'identique* (peuvent aller à la
+  corbeille), *Copie identique, mais gardés*, *Ressemblants, à vérifier par vous*,
+  *Absents de vos disques*, *Pas comparés* (mode direct), *Exclus ou protégés*. Un bouton
+  *Voir la liste* ouvre les éléments concernés ; les chiffres techniques restent
+  accessibles. L'onglet Résultats a une colonne et un filtre *Situation*.
 
 **English**
 
@@ -20,6 +26,11 @@
 - Fix for "account button not found": the Google Photos language is detected on the page
   (French or English, whatever the setting), the account is also recognised under other
   labels, and the application waits for the account menu to appear (up to 15 s).
+- **Plain dashboard**: each Google Photos item is in exactly one situation, explained in
+  one sentence: *Backed up identically* (can go to the trash), *Identical copy, but kept*,
+  *Similar, for you to check*, *Not on your drives*, *Not compared* (direct mode),
+  *Excluded or protected*. *See the list* opens those items; the technical figures are
+  still available. The Results tab has a *Situation* column and filter.
 
 # Trieur Photo 1.3.1
 

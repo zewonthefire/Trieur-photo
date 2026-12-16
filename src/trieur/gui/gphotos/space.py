@@ -107,6 +107,7 @@ class GPhotosSpace(QWidget):
         self.sources.login_requested.connect(self._open_login)
         self.sources.test_requested.connect(self.test_connection)
         self.dashboard.analyze_requested.connect(self.start_analysis)
+        self.dashboard.category_requested.connect(self._show_category)
         self.dashboard.open_report_requested.connect(self._open_reports)
         self.dashboard.account_changed.connect(self._refresh_dashboard)
         self.results.review_requested.connect(self._review_item)
@@ -351,6 +352,10 @@ class GPhotosSpace(QWidget):
     def _review_item(self, item_id: int) -> None:
         self.review.show_item(item_id)
         self.tabs.setCurrentWidget(self.review)
+
+    def _show_category(self, key: str) -> None:
+        self.results.show_category(key)
+        self.tabs.setCurrentWidget(self.results)
 
     def test_connection(self, email: str) -> None:
         cfg = self.sources.config()
