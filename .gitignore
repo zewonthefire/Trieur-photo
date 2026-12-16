@@ -1,0 +1,16 @@
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+build/
+dist/
+resources/exiftool/
+*.egg-info/
+.hypothesis/
+.import_linter_cache/
+junit.xml
+wine-junit.xml
