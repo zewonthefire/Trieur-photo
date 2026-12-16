@@ -344,7 +344,7 @@ def test_items_of_another_account_are_left_out_not_refused(direct_world) -> None
 
 
 def test_partner_sharing_gives_photos_back_to_their_owner(tmp_path: Path, resolver) -> None:  # type: ignore[no-untyped-def]
-    """rmalibe-like viewer sees the owner's photos; the viewer crawled first."""
+    """A partner account (viewer) sees the owner's photos; the viewer crawled first."""
     eng = Engine(tmp_path / "state")
     g = GPhotosEngine(eng, resolver=resolver, reader_factory=lambda: MetaReader(
         use_exiftool=False), config_path=tmp_path / "gphotos.json")
