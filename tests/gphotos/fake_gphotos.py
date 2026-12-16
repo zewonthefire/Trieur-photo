@@ -11,8 +11,10 @@ from __future__ import annotations
 import re
 import shutil
 import tempfile
+import zipfile
 from collections.abc import Callable
 from dataclasses import dataclass, field
+from datetime import datetime
 from pathlib import Path
 
 from trieur.gphotos.browser.selectors import Sel, SelectorSet, item_id_from_url, selector_set
@@ -21,11 +23,37 @@ from trieur.gphotos.browser.webdriver import GooglePhotosDriver
 HOST = "https://photos.google.com"
 
 
+FR_MONTHS = ("janv.", "févr.", "mars", "avr.", "mai", "juin", "juil.", "août", "sept.",
+             "oct.", "nov.", "déc.")
+EN_MONTHS = ("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov",
+             "Dec")
+
+
 @dataclass
 class FakeItem:
     data: bytes
     name: str = "IMG.jpg"
     trashed: bool = False
+    taken: datetime | None = None
+    video: bool = False
+    companions: dict[str, bytes] = field(default_factory=dict)  # downloaded as one ZIP
+    label: str | None = None  # overrides the generated grid label
+
+    def grid_label(self, lang: str) -> str:
+        if self.label is not None:
+            return self.label
+        t = self.taken
+        if lang == "fr":
+            kind = "Vidéo" if self.video else "Photo"
+            when = (f"{t.day} {FR_MONTHS[t.month - 1]} {t.year} {t:%H:%M:%S}" if t else "")
+            return f"{kind} - Paysage - {when}".strip(" -")
+        kind = "Video" if self.video else "Photo"
+        if t is None:
+            return kind
+        hour = t.hour % 12 or 12
+        ampm = "PM" if t.hour >= 12 else "AM"
+        return (f"{kind} - Landscape - {EN_MONTHS[t.month - 1]} {t.day}, {t.year}, "
+                f"{hour}:{t:%M:%S} {ampm}")
 
 
 @dataclass
@@ -45,6 +73,8 @@ class FakeGooglePhotos:
     trash_calls: list[str] = field(default_factory=list)
     navigations: int = 0
     crash_after_trash_click: bool = False
+    grid_page: int = 3  # tiles rendered per screen of the library grid
+    grid_scrolls: int = 0
 
     @property
     def sel(self) -> SelectorSet:
@@ -60,6 +90,7 @@ class SimPage:
         self.f = fake
         self._url = HOST + "/"
         self._dialog: str | None = None
+        self._scroll = 0
 
     @property
     def url(self) -> str:
@@ -115,6 +146,7 @@ class SimPage:
             self._url = "https://accounts.google.com/challenge/recaptcha"
             return
         self._url = url
+        self._scroll = 0
         if self.f.unexpected_dialog:
             self._dialog = "Nouveautés de Google Photos"
 
@@ -166,10 +198,35 @@ class SimPage:
         item = self._item()
         if item is None:
             raise RuntimeError("nothing to download")
+        data = self.f.download_override if self.f.download_override is not None else item.data
+        if item.companions:
+            p = target_dir / (item.name.rsplit(".", 1)[0] + ".zip")
+            with zipfile.ZipFile(p, "w") as z:
+                z.writestr(item.name, data)
+                for name, extra in item.companions.items():
+                    z.writestr(name, extra)
+            return p
         p = target_dir / item.name
-        p.write_bytes(self.f.download_override if self.f.download_override is not None
-                      else item.data)
+        p.write_bytes(data)
         return p
+
+    # library grid
+    def _grid(self) -> list[tuple[str, FakeItem]]:
+        if self._state() != "ok" or self._url.rstrip("/") != HOST:
+            return []
+        return [(k, it) for k, it in self.f.items.items() if not it.trashed]
+
+    def grid_items(self) -> list[tuple[str, str]]:
+        grid = self._grid()
+        window = grid[self._scroll : self._scroll + 2 * self.f.grid_page]
+        return [(f"./photo/{k}", it.grid_label(self.f.lang)) for k, it in window]
+
+    def scroll_grid(self) -> bool:
+        self.f.grid_scrolls += 1
+        if self._scroll + self.f.grid_page < len(self._grid()):
+            self._scroll += self.f.grid_page
+            return True
+        return False
 
     def wait(self, ms: int) -> None:
         return None

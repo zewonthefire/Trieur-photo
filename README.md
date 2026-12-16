@@ -303,10 +303,11 @@ videos that have an identical copy on your own drives. Switch to it with
 **Workspace: Google Photos cleanup** at the top of the window. Five tabs:
 
 1. **Sources**: local folders (permanent library or transit), Google accounts (address
-   only, never a password) and each account's Google Takeout exports (ZIP files are read
-   without extraction), backup policy (default: two verified copies on two separate
-   physical drives).
-2. **Dashboard**: *Run the analysis* imports, indexes, compares and makes one dry run per
+   only, never a password), backup policy (default: two verified copies on two separate
+   physical drives). An account is read **directly in its browser** (new in 1.3.0: click
+   *Open the sign-in browser*, sign in, leave the window open), or from its Google
+   Takeout exports if you add some (ZIP files are read without extraction).
+2. **Dashboard**: *Run the analysis* takes the Google Photos inventory, indexes, compares and makes one dry run per
    account. It changes nothing.
 3. **Results**: every cloud item with its colour (green = exact copy, all checks passed;
    orange = manual review; red = local backup missing; grey = excluded; blue = pending),

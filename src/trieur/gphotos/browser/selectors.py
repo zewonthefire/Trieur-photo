@@ -42,6 +42,7 @@ class SelectorSet:
     restore_button: Sel  # shown for an item that sits in the trash
     trash_url: str
     host: str = "photos.google.com"
+    library_url: str = "https://photos.google.com/"  # the photo grid, newest first
 
 
 _EMAIL = r"\(?(?P<email>[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,})\)?"
@@ -94,3 +95,9 @@ def item_id_from_url(url: str) -> str:
     """``https://photos.google.com/photo/AF1Qip...`` -> ``AF1Qip...`` ("" when no id)."""
     m = re.search(r"/photo/([A-Za-z0-9_\-]+)", url)
     return m.group(1) if m else ""
+
+
+def canonical_item_url(url: str) -> str:
+    """One spelling per item (no ``/u/N/`` account prefix, no query): ``""`` when no id."""
+    iid = item_id_from_url(url)
+    return f"https://photos.google.com/photo/{iid}" if iid else ""

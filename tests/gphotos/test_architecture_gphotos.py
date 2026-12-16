@@ -71,7 +71,7 @@ def test_cloud_driver_interface_is_minimal() -> None:
 
     public = {n for n in dir(CloudDriver) if not n.startswith("_")}
     assert public == {"current_account", "conformity_check", "open_item", "download_original",
-                      "move_to_trash", "is_in_trash", "open_trash", "close"}
+                      "move_to_trash", "is_in_trash", "open_trash", "close", "list_library"}
 
 
 def test_gui_uses_only_the_gphotos_api() -> None:

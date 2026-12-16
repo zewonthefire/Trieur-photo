@@ -1,3 +1,30 @@
+# Trieur Photo 1.3.0
+
+**Français**
+
+- **Nettoyage Google Photos sans Takeout (mode direct)** : un compte sans export Takeout
+  est lu directement dans son navigateur. L'application parcourt la bibliothèque Google
+  Photos, repère les éléments dont la date correspond à un fichier local, télécharge leur
+  original pour comparer le SHA-256, puis l'efface aussitôt. Mêmes garanties qu'avant :
+  copie exacte seulement, simulation et approbation obligatoires, lot pilote, jamais de
+  vidage de corbeille.
+- Bouton **Ouvrir le navigateur de connexion** dans *Sources*, pour se connecter avant la
+  première analyse ; le mode de chaque compte (direct ou Takeout) y est affiché.
+- Plusieurs comptes en mode direct sont inventoriés en même temps ; un arrêt sur un compte
+  (navigateur fermé, mauvais compte, session expirée) n'arrête pas les autres.
+
+**English**
+
+- **Google Photos cleanup without Takeout (direct mode)**: an account without a Takeout
+  export is read directly in its browser. The application goes through the Google Photos
+  library, spots items whose date matches a local file, downloads their original to
+  compare the SHA-256, then deletes it at once. Same guarantees as before: exact copies
+  only, mandatory dry run and approval, pilot batch, never empties the trash.
+- **Open the sign-in browser** button in *Sources*, to sign in before the first analysis;
+  each account's mode (direct or Takeout) is shown there.
+- Several direct-mode accounts are inventoried at the same time; a stop on one account
+  (browser closed, wrong account, expired session) does not stop the others.
+
 # Trieur Photo 1.2.0
 
 **Français**

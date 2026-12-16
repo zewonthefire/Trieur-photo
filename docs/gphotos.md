@@ -1,6 +1,6 @@
 # Nettoyage sûr Google Photos
 
-Module ajouté en 1.2.0. Il libère de l'espace Google Photos en mettant à la corbeille
+Module ajouté en 1.2.0 ; **mode direct** (sans Takeout) ajouté en 1.3.0. Il libère de l'espace Google Photos en mettant à la corbeille
 **uniquement** les photos et vidéos dont une copie identique est sauvegardée sur vos
 disques locaux, après une vérification complète et votre approbation explicite.
 
@@ -11,9 +11,11 @@ disques locaux, après une vérification complète et votre approbation explicit
 ## Vue d'ensemble
 
 1. **Sources** : vous déclarez vos dossiers locaux (bibliothèque permanente, dossiers de
-   transit), vos comptes Google et, pour chacun, ses exports **Google Takeout** (ZIP ou
-   dossiers extraits).
-2. **Analyse** (sans rien modifier) : import des exports, indexation des disques locaux,
+   transit) et vos comptes Google. Sans rien de plus, un compte est en **mode direct** :
+   sa bibliothèque est lue dans son navigateur. Si vous avez des exports **Google
+   Takeout** (ZIP ou dossiers extraits), vous pouvez les ajouter au compte à la place.
+2. **Analyse** (sans rien modifier) : inventaire Google Photos (navigateur ou exports),
+   indexation des disques locaux,
    comparaison sur 5 niveaux, contrôle d'éligibilité en 9 points, **simulation** par compte
    et rapports CSV / JSON / HTML.
 3. **Revue** des cas incertains, côte à côte.
@@ -33,8 +35,8 @@ fenêtre.
   `\\serveur\partage` sont acceptés. Un dossier Takeout ne compte jamais comme sauvegarde,
   sauf promotion explicite (bouton *Promouvoir*), tracée dans le journal.
 - **Exclusions** : sous-dossiers, extensions, bornes de dates de prise de vue.
-- **Comptes Google** : une adresse par compte (aucun mot de passe), et les archives Takeout
-  de ce compte. Chaque compte a sa base d'inventaire, sa simulation, son navigateur (profil
+- **Comptes Google** : une adresse par compte (aucun mot de passe), et, si vous en avez,
+  les archives Takeout de ce compte (sinon : mode direct, voir plus bas). Chaque compte a sa base d'inventaire, sa simulation, son navigateur (profil
   et port séparés) et son dossier de rapports. Un export dont des éléments appartiennent
   déjà à un autre compte est refusé.
 - **Politique de sauvegarde** :
@@ -49,7 +51,43 @@ fenêtre.
   ce poste (attestation tracée). Un disque virtuel ou non identifiable reste « non
   vérifiable ».
 
-### Préparer un export Takeout
+### Mode direct (sans Takeout)
+
+C'est le mode d'un compte sans export Takeout. Avant l'analyse :
+
+1. dans *Sources*, sélectionnez le compte et cliquez **Ouvrir le navigateur de
+   connexion** : Edge (ou Chrome) s'ouvre sur un profil réservé à ce compte ;
+2. connectez-vous vous-même à Google Photos, puis **laissez la fenêtre ouverte** ;
+3. lancez l'analyse depuis le tableau de bord.
+
+Ce que fait l'analyse, pour chaque compte en mode direct (plusieurs comptes en même
+temps) :
+
+- elle fait défiler la grille de Google Photos de haut en bas et note, pour chaque
+  élément, son lien et sa date affichée (rien n'est ouvert ni modifié) ;
+- elle garde comme **candidats** les éléments dont la date correspond à celle d'un fichier
+  local (date EXIF à 2 secondes près ; fenêtre large pour les vidéos et les fichiers sans
+  EXIF) ;
+- pour chaque candidat, elle ouvre l'élément, **télécharge l'original**, calcule son
+  SHA-256 (et ses empreintes d'image pour la revue) puis **efface aussitôt** le fichier :
+  rien du cloud ne reste sur le disque ;
+- les originaux déjà vérifiés lors d'une analyse précédente ne sont pas retéléchargés.
+
+Ensuite tout est identique : seul un SHA-256 égal à celui d'un fichier local rend un
+élément éligible, la simulation et l'approbation sont obligatoires, et le nettoyage
+retélécharge chaque original juste avant la corbeille (contrôle 6).
+
+Réglages (`gphotos.json`) : `direct_max_downloads` (2000 téléchargements par analyse ; le
+reste attend l'analyse suivante), `direct_interval_s` (1 s entre deux téléchargements),
+`direct_date_tolerance_s` (2 s). Le parcours de la grille prend environ une minute par
+millier d'éléments ; le téléchargement dépend de votre connexion.
+
+L'analyse s'arrête pour ce compte (les autres continuent) si le navigateur n'est pas
+ouvert, si un autre compte y est connecté, si la session expire, si Google demande une
+vérification ou si l'interface ne correspond plus. Un parcours interrompu ne déclare
+jamais un élément « disparu ».
+
+### Préparer un export Takeout (facultatif)
 
 Sur <https://takeout.google.com>, ne cochez que **Google Photos**, format ZIP, taille
 50 Go. Ajoutez toutes les archives du même export (`takeout-…-001.zip`, `-002.zip`…) :
@@ -159,7 +197,8 @@ l'onglet *3. Résultats*. Ils sont triés comme d'habitude vers la destination d
 
 ```
 trieur gphotos import     # importer les exports Takeout configurés
-trieur gphotos analyze    # import + indexation + comparaison + simulation (--basic : niveau 1)
+trieur gphotos analyze    # inventaire (Takeout ou navigateur) + indexation + comparaison
+                          # + simulation (--basic : niveau 1)
 trieur gphotos dry-run    # refaire les simulations
 trieur gphotos status     # résumé par compte
 trieur gphotos audit --out audit.csv
@@ -191,5 +230,14 @@ incrémentale, donc une deuxième analyse ne relit que ce qui a changé.
   versions dans le lecteur par défaut.
 - ffmpeg est facultatif ; sans lui, les vidéos ne dépassent pas le niveau 4 sauf copie
   exacte.
+- Mode direct : les éléments **archivés** et le **dossier verrouillé** n'apparaissent pas
+  dans la grille de Google Photos ; ils ne sont donc ni vus ni nettoyés. La date lue dans
+  la grille sert seulement à choisir quoi télécharger : une date illisible conduit à
+  télécharger l'élément, jamais à le supprimer.
+- Mode direct : si une photo a été retouchée dans Google Photos, le téléchargement web
+  donne la version retouchée. Elle n'est nettoyée que si une copie locale identique de
+  cette version existe ; la mise à la corbeille emporte alors aussi l'original non
+  retouché gardé par Google. Si vous tenez à ces originaux, utilisez Takeout pour ces
+  comptes.
 - Ce module n'a pas encore été essayé sur un vrai compte Google : faites d'abord un essai
   sur un compte de test, avec quelques photos, avant votre vrai compte.

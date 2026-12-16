@@ -11,11 +11,28 @@ import hashlib
 import re
 import zipfile
 from collections.abc import Callable
+from functools import partial
 from pathlib import Path
-from typing import Protocol
+from typing import IO, Protocol
 
-from trieur.gphotos.browser.driver import DownloadedFile, DriverStop, StopKind
-from trieur.gphotos.browser.selectors import Sel, SelectorSet, item_id_from_url
+from trieur.gphotos.browser.driver import (
+    DownloadedFile,
+    DownloadInspector,
+    DriverStop,
+    GridEntry,
+    LibraryListing,
+    StopKind,
+)
+from trieur.gphotos.browser.selectors import (
+    Sel,
+    SelectorSet,
+    canonical_item_url,
+    item_id_from_url,
+)
+
+# The grid loads lazily: a scroll that brings nothing new is retried a few times.
+GRID_IDLE_ROUNDS = 4
+GRID_MAX_ROUNDS = 200_000
 
 
 class AlreadyInTrash(Exception):
@@ -44,6 +61,14 @@ class Page(Protocol):
 
     def wait(self, ms: int) -> None: ...
 
+    def grid_items(self) -> list[tuple[str, str]]:
+        """(link, accessible label) of every item tile currently rendered in the grid."""
+        ...
+
+    def scroll_grid(self) -> bool:
+        """Scroll the grid down by about one screen; False when it can go no further."""
+        ...
+
 
 def _sha(path: Path) -> tuple[str, int]:
     h = hashlib.sha256()
@@ -56,6 +81,13 @@ def _sha(path: Path) -> tuple[str, int]:
             h.update(b)
             n += len(b)
     return h.hexdigest(), n
+
+
+def _reader(path: Path) -> Callable[[], IO[bytes]]:
+    def opener() -> IO[bytes]:
+        return open(path, "rb")
+
+    return opener
 
 
 class GooglePhotosDriver:
@@ -129,7 +161,38 @@ class GooglePhotosDriver:
         if self.page.count(self.sel.trash_button) != 1:
             raise DriverStop(StopKind.UI_CHANGED, "bouton de mise en corbeille non reconnu")
 
-    def download_original(self, url: str) -> list[DownloadedFile]:
+    # -------------------------------------------------------------- library grid
+    def list_library(self, should_stop: Callable[[], bool] | None = None,
+                     on_progress: Callable[[int], None] | None = None) -> LibraryListing:
+        """Read-only crawl of the grid: links and labels, never a click on an item."""
+        self.page.goto(self.sel.library_url)
+        self.page.wait(self.settle_ms)
+        self._guard()
+        seen: dict[str, GridEntry] = {}
+        idle = 0
+        for _ in range(GRID_MAX_ROUNDS):
+            if should_stop is not None and should_stop():
+                return LibraryListing(list(seen.values()), complete=False)
+            before = len(seen)
+            for href, label in self.page.grid_items():
+                url = canonical_item_url(href)
+                if url and url not in seen:
+                    seen[url] = GridEntry(url, label.strip())
+            if on_progress is not None and len(seen) != before:
+                on_progress(len(seen))
+            moved = self.page.scroll_grid()
+            self.page.wait(max(200, self.settle_ms // 2))
+            self._guard()
+            if len(seen) == before and not moved:
+                idle += 1
+                if idle >= GRID_IDLE_ROUNDS:
+                    return LibraryListing(list(seen.values()), complete=True)
+            else:
+                idle = 0
+        return LibraryListing(list(seen.values()), complete=False)
+
+    def download_original(self, url: str, inspect: DownloadInspector | None = None,
+                          ) -> list[DownloadedFile]:
         self._guard()
         if item_id_from_url(url) not in self.page.url:
             raise DriverStop(StopKind.ITEM_UNIDENTIFIED, "l'élément n'est plus affiché")
@@ -148,6 +211,7 @@ class GooglePhotosDriver:
                     for info in z.infolist():
                         if info.is_dir():
                             continue
+                        name = info.filename.rsplit("/", 1)[-1]
                         h = hashlib.sha256()
                         with z.open(info) as f:
                             while True:
@@ -155,11 +219,14 @@ class GooglePhotosDriver:
                                 if not b:
                                     break
                                 h.update(b)
-                        out.append(DownloadedFile(info.filename.rsplit("/", 1)[-1],
-                                                  h.hexdigest(), info.file_size))
+                        out.append(DownloadedFile(name, h.hexdigest(), info.file_size))
+                        if inspect is not None:
+                            inspect(name, partial(z.open, info))
             else:
                 digest, size = _sha(path)
                 out.append(DownloadedFile(path.name, digest, size))
+                if inspect is not None:
+                    inspect(path.name, _reader(path))
             return out
         finally:
             self._cleanup(d)

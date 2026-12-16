@@ -24,6 +24,7 @@ APP_DATA_WRITERS = {"core/config.py", "core/store.py", "core/reports.py", "core/
 # <data>/gphotos/staging only (guarded).
 APP_DATA_WRITERS |= {"gphotos/config.py", "gphotos/importer.py", "gphotos/reports.py",
                      "gphotos/staging.py", "gphotos/browser/playwright_driver.py",
+                     "gphotos/direct.py",
                      "gphotos/thumbs.py"}
 ATOMIC_SAVES = {"core/config.py", "gphotos/config.py"}
 

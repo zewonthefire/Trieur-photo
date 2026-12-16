@@ -127,3 +127,16 @@ Les choix faits pendant le développement, avec leur raison.
     CAPTCHA, interface changée, plantage en cours de route). Les hypothèses à valider sur
     un compte de test : présence du champ `url` dans les JSON Takeout, identité des
     octets entre téléchargement web et Takeout, repères de l'interface.
+33. **Mode direct (1.3.0).** Un compte sans export Takeout est inventorié dans son propre
+    navigateur : défilement de la grille (liens et étiquettes accessibles, sans clic),
+    pré-sélection par date de prise de vue, puis téléchargement de l'original de chaque
+    candidat dans le dossier de transit gardé, hachage et effacement immédiat. Les
+    résultats sont écrits comme un import (archive virtuelle de type `direct`), donc la
+    comparaison, les 9 contrôles, la simulation et le nettoyage sont inchangés. Le contrôle
+    8 s'appuie sur une copie JSON de ce que Google Photos a montré (lien, date, fichiers).
+34. **La date ne décide jamais.** L'étiquette de la grille (FR/EN) est lue avec tolérance ;
+    une date illisible fait télécharger l'élément. Seule l'égalité SHA-256 rend un élément
+    éligible. Les éléments absents d'un parcours complet sortent des listes ; un parcours
+    incomplet ne déclare rien disparu. Limite assumée : archives et dossier verrouillé
+    invisibles dans la grille, version retouchée téléchargée au lieu de l'original
+    (documenté dans le guide).

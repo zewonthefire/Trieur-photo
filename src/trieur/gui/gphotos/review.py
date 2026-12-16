@@ -48,8 +48,10 @@ class ImagePane(QScrollArea):
             if pix.loadFromData(data):
                 self._pix = pix
         if self._pix is None:
+            self.label.setWordWrap(True)
             self.label.setText(text or tr("Pas d'aperçu"))
-            self.label.adjustSize()
+            w = max(200, self.viewport().width() - 8)
+            self.label.resize(w, max(40, self.label.heightForWidth(w)))
 
     def zoom(self, percent: int) -> None:
         """``percent`` of the size that fits the pane (100 = whole image visible)."""
@@ -186,7 +188,11 @@ class ReviewPage(QWidget):
         self.candidate.clear()
         if files:
             f0 = files[0]
-            if is_video_ext(f0["ext"]):
+            if self.gpe.is_direct_export(int(f0["export_id"])):
+                self.left.set_data(None, tr("Original vérifié dans Google Photos (mode direct) : "
+                                            "« Ouvrir la version exportée » l'affiche dans le "
+                                            "navigateur"))
+            elif is_video_ext(f0["ext"]):
                 self.left.set_data(None, tr("Vidéo : utilisez « Ouvrir la version exportée »"))
             else:
                 self.left.set_data(self.gpe.export_thumbnail_large(int(f0["export_id"])))
@@ -259,7 +265,9 @@ class ReviewPage(QWidget):
         files = self.detail.get("files", [])
         if files:
             path = self.gpe.export_viewing_copy(int(files[0]["export_id"]))
-            if path:
+            if path.startswith("https://"):
+                QDesktopServices.openUrl(QUrl(path))  # direct mode: the item in Google Photos
+            elif path:
                 QDesktopServices.openUrl(QUrl.fromLocalFile(path))
 
     def _open_local(self) -> None:

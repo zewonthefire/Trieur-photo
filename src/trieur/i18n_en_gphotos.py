@@ -517,4 +517,57 @@ EN_GPHOTOS: dict[str, str] = {
     'Exclusions et dates': 'Exclusions and dates',
     'Exclure un sous-dossier…': 'Exclude a subfolder…',
     'Sous-dossiers exclus': 'Excluded subfolders',
+    # direct mode (no Takeout)
+    'Inventaire direct arrêté pour {} : {}': 'Direct inventory stopped for {}: {}',
+    'Inventaire de Google Photos dans le navigateur : {}':
+        'Google Photos inventory in the browser: {}',
+    '{} au lieu de {}': '{} instead of {}',
+    '{} élément(s) repéré(s) dans la bibliothèque de {}': '{} item(s) found in the library of {}',
+    "Parcours de la bibliothèque incomplet : aucun élément n'est considéré comme disparu.":
+        'The library was not read to the end: no item is considered gone.',
+    'Inventaire direct terminé pour {} : {} original(aux) vérifié(s)':
+        'Direct inventory finished for {}: {} original(s) verified',
+    '{} élément(s) déjà rattaché(s) à un autre compte Google : inventaire refusé pour {}':
+        '{} item(s) already belong to another Google account: inventory refused for {}',
+    '{} candidat(s) seront vérifiés à la prochaine analyse (limite de {} téléchargements par '
+    'analyse).': '{} candidate(s) will be verified at the next analysis (limit of {} downloads '
+                 'per analysis).',
+    'Vérification des originaux dans Google Photos : {}':
+        'Verifying originals in Google Photos: {}',
+    'Original non vérifié : {}': 'Original not verified: {}',
+    '{} échecs de suite': '{} failures in a row',
+    '{}/{} original(aux) vérifié(s) pour {}': '{}/{} original(s) verified for {}',
+    'élément lu en mode direct : aucun export local à lire':
+        'item read in direct mode: no local export to read',
+    "Compte {} en mode direct (sans Takeout) : ouvrez son navigateur de connexion et "
+    "connectez-vous avant l'analyse.":
+        'Account {} in direct mode (no Takeout): open its sign-in browser and sign in before '
+        'the analysis.',
+    "Mode Takeout : l'inventaire vient des exports ci-dessous. Retirez-les tous pour passer "
+    "en mode direct.":
+        'Takeout mode: the inventory comes from the exports below. Remove them all to switch '
+        'to direct mode.',
+    "Mode direct : la bibliothèque Google Photos de ce compte sera lue dans son navigateur, "
+    "sans export Takeout. Ouvrez le navigateur de connexion, connectez-vous et laissez la "
+    "fenêtre ouverte pendant l'analyse.":
+        "Direct mode: this account's Google Photos library will be read in its browser, "
+        'without a Takeout export. Open the sign-in browser, sign in and leave the window '
+        'open during the analysis.',
+    "Ouvre Edge ou Chrome avec un profil réservé à ce compte. Connectez-vous vous-même : "
+    "aucun mot de passe n'est lu ni conservé.":
+        'Opens Edge or Chrome with a profile reserved for this account. Sign in yourself: no '
+        'password is read or kept.',
+    'Ajoutez un compte Google.': 'Add a Google account.',
+    'Comptes Google': 'Google accounts',
+    'Exports Takeout du compte sélectionné (facultatif)':
+        'Takeout exports of the selected account (optional)',
+    'Mode Takeout': 'Takeout mode',
+    'Mode direct': 'Direct mode',
+    '{} : {} élément(s) dans Google Photos, {} original(aux) téléchargé(s) et vérifié(s), {} '
+    'déjà connu(s).': '{}: {} item(s) in Google Photos, {} original(s) downloaded and verified, '
+                      '{} already known.',
+    "Original vérifié dans Google Photos (mode direct) : « Ouvrir la version exportée » "
+    "l'affiche dans le navigateur":
+        'Original verified in Google Photos (direct mode): "Open the exported version" shows '
+        'it in the browser',
 }

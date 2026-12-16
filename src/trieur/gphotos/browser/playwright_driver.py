@@ -77,6 +77,19 @@ def debugging_ready(port: int, timeout_s: float = 2.0) -> bool:
         return False
 
 
+# Scrolls the tallest scrollable element (the photo grid) by most of its height.
+_SCROLL_JS = """() => {
+  const all = Array.from(document.querySelectorAll('div, main, c-wiz'));
+  const boxes = all.filter(e => e.scrollHeight > e.clientHeight + 50 &&
+      ['auto', 'scroll'].includes(getComputedStyle(e).overflowY));
+  boxes.sort((a, b) => b.clientHeight - a.clientHeight);
+  const box = boxes[0] || document.scrollingElement;
+  const before = box.scrollTop;
+  box.scrollTop = before + Math.max(200, box.clientHeight * 0.8);
+  return box.scrollTop > before;
+}"""
+
+
 class PlaywrightPage:
     def __init__(self, page: Any):
         self._p = page
@@ -131,6 +144,22 @@ class PlaywrightPage:
     def wait(self, ms: int) -> None:
         self._p.wait_for_timeout(ms)
 
+    def grid_items(self) -> list[tuple[str, str]]:
+        try:
+            raw = self._p.eval_on_selector_all(
+                'a[href*="/photo/"]',
+                "els => els.map(e => [e.href, e.getAttribute('aria-label') || ''])")
+        except Exception:  # noqa: BLE001 - grid re-rendering: read again next round
+            return []
+        return [(str(h), str(lbl)) for h, lbl in raw]
+
+    def scroll_grid(self) -> bool:
+        try:
+            return bool(self._p.evaluate(_SCROLL_JS))
+        except Exception:  # noqa: BLE001 - fall back on the keyboard
+            self._p.keyboard.press("PageDown")
+            return True
+
 
 class PlaywrightSession:
     """Attaches to the browser started by :func:`launch_for_login`; opens its own tab."""
@@ -175,6 +204,7 @@ class SessionDriver:
         self.conformity_check = d.conformity_check
         self.open_item = d.open_item
         self.download_original = d.download_original
+        self.list_library = d.list_library
         self.move_to_trash = d.move_to_trash
         self.is_in_trash = d.is_in_trash
         self.open_trash = d.open_trash

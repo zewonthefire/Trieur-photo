@@ -15,6 +15,7 @@ from PySide6.QtWidgets import QMessageBox
 from tests.gphotos import synth
 from tests.gphotos.fake_gphotos import FakeGooglePhotos, FakeItem, item_key, make_driver
 from tests.gphotos.test_api_multi import _fix_temp, world  # noqa: F401 - fixture
+from tests.gphotos.test_direct import direct_world  # noqa: F401 - fixture
 from tests.test_executor import no_exiftool
 from trieur.core.api import Engine
 from trieur.core.config import Config
@@ -159,3 +160,36 @@ def test_task_results_are_handled_in_the_gui_thread(qtbot, space) -> None:  # ty
     idle(qtbot, s)
     qtbot.waitUntil(lambda: bool(seen), timeout=5000)
     assert seen == [(42, threading.main_thread())]
+
+
+def test_sources_show_direct_mode_and_open_the_login_browser(qtbot, space,  # type: ignore[no-untyped-def]
+                                                             monkeypatch) -> None:
+    s, g, _acc = space
+    src = s.sources
+    src.accounts.setCurrentRow(0)
+    assert "Takeout" in src.mode.text()
+    cfg = src.config()
+    cfg.accounts[0].takeout_sources.clear()
+    src.set_config(cfg)
+    src.accounts.setCurrentRow(0)
+    assert src.mode.text().startswith("Mode direct")
+    opened: list[str] = []
+    monkeypatch.setattr(g, "open_login_browser", lambda _cfg, email: opened.append(email))
+    src.login_btn.click()
+    assert opened == [cfg.accounts[0].email]
+
+
+def test_review_of_a_direct_mode_item(qtbot, direct_world, tmp_path: Path,  # type: ignore[no-untyped-def]  # noqa: F811
+                                      monkeypatch) -> None:
+    g, cfg, fake, _keys = direct_world
+    g.save_config(cfg)
+    g.analyze(cfg, driver_factory=lambda _e: make_driver(fake))
+    monkeypatch.setattr(QMessageBox, "warning", lambda *a, **k: None)
+    s = GPhotosSpace(g.engine, lambda: Config(sources=[], destination=str(tmp_path / "s")),
+                     gpe=g)
+    qtbot.addWidget(s)
+    item_id = int(g.gp.scalar("SELECT item_id FROM gp_export_file LIMIT 1"))
+    s.results.review_requested.emit(item_id)
+    assert s.tabs.currentWidget() is s.review
+    assert "mode direct" in s.review.left.label.text()
+    assert s.review.candidate.count() >= 1

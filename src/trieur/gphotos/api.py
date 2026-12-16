@@ -8,6 +8,7 @@ for several accounts at the same time, each with its own browser profile.
 
 from __future__ import annotations
 
+import contextlib
 import json
 import threading
 from collections.abc import Callable, Sequence
@@ -43,6 +44,7 @@ from trieur.gphotos.cleanup.runner import (
 from trieur.gphotos.config import GPhotosConfig, validate
 from trieur.gphotos.db import GPStore
 from trieur.gphotos.devices import DeviceResolver, default_resolver
+from trieur.gphotos.direct import DIRECT_KIND, DirectResult, inventory_direct
 from trieur.gphotos.dryrun import (
     ApprovalError,
     DryRunResult,
@@ -55,7 +57,12 @@ from trieur.gphotos.dryrun import (
 from trieur.gphotos.eligibility import Evaluator, load_items
 from trieur.gphotos.importer import ImportResult, current_exports_sql, import_takeout
 from trieur.gphotos.indexer import IndexResult, index_libraries
-from trieur.gphotos.matching import MatchResult, MetaReaderFactory, run_matching
+from trieur.gphotos.matching import (
+    MatchResult,
+    MetaReaderFactory,
+    read_local_meta,
+    run_matching,
+)
 from trieur.gphotos.meta import MetaReader
 from trieur.gphotos.models import Color, Decision, MatchLevel
 from trieur.gphotos.recovery import RecoveryResult, recover_missing
@@ -81,6 +88,7 @@ class AnalysisResult:
     index: IndexResult | None = None
     match: MatchResult | None = None
     dry_runs: list[DryRunResult] = field(default_factory=list)
+    direct: dict[str, DirectResult] = field(default_factory=dict)
 
 
 @dataclass(frozen=True)
@@ -156,13 +164,66 @@ class GPhotosEngine:
 
     def analyze(self, cfg: GPhotosConfig, token: ControlToken | None = None,
                 sink: EventSink = null_sink, advanced: bool = True,
-                emails: Sequence[str] | None = None) -> AnalysisResult:
-        """Import every account, index, match, then one dry run per account."""
+                emails: Sequence[str] | None = None,
+                driver_factory: DriverFactoryFor | None = None) -> AnalysisResult:
+        """Import every account, index, match, then one dry run per account.
+
+        Accounts without a Takeout export are read in their browser (direct mode),
+        after the local index, since their candidates are chosen by local dates.
+        """
         token = token or ControlToken()
         res = self.import_exports(cfg, token, sink, emails)
         res.index = index_libraries(self.gp, cfg, self.resolver, token, sink)
+        direct = [a.email for a in cfg.accounts if a.direct and (emails is None or
+                                                                 a.email in emails)]
+        if direct:
+            self.inventory_direct(cfg, direct, driver_factory or
+                                  self.playwright_driver_factory(cfg), token, sink, res)
         res.match = run_matching(self.gp, cfg, token, sink, advanced, self.reader_factory)
         res.dry_runs = self.dry_run(cfg, token, sink, emails)
+        return res
+
+    def inventory_direct(self, cfg: GPhotosConfig, emails: Sequence[str],
+                         driver_factory: DriverFactoryFor, token: ControlToken | None = None,
+                         sink: EventSink = null_sink, res: AnalysisResult | None = None,
+                         ) -> AnalysisResult:
+        """Direct-mode inventory of several accounts at once, one browser each."""
+        from trieur.core.events import Cancelled
+
+        token = token or ControlToken()
+        res = res or AnalysisResult()
+        reader = self.reader_factory()
+        try:
+            read_local_meta(self.gp, reader, token, sink)  # local dates for the candidates
+        finally:
+            close = getattr(reader, "close", None)
+            if close is not None:
+                close()
+        cancelled: list[BaseException] = []
+
+        def one(email: str) -> None:
+            drv: CloudDriver | None = None
+            try:
+                drv = driver_factory(email)
+                r = inventory_direct(self.gp, cfg, email, drv, token, sink)
+                res.direct[email] = r
+                for m in r.messages:
+                    sink(LogEvent("warning", f"{email} : {m}"))
+            except Cancelled as exc:
+                cancelled.append(exc)
+            except Exception as exc:  # noqa: BLE001 - one account's stop spares the others
+                res.import_errors[email] = str(exc)
+                sink(LogEvent("error", f"Inventaire direct arrêté pour {email} : {exc}"))
+            finally:
+                if drv is not None:
+                    with contextlib.suppress(Exception):  # browser already gone
+                        drv.close()
+
+        with ThreadPoolExecutor(max_workers=max(1, len(emails)),
+                                thread_name_prefix="gp-direct") as pool:
+            list(pool.map(one, emails))
+        if cancelled:
+            raise cancelled[0]
         return res
 
     def dry_run(self, cfg: GPhotosConfig, token: ControlToken | None = None,
@@ -282,12 +343,19 @@ class GPhotosEngine:
         return {"item": dict(ci), "files": files, "albums": albums, "actions": actions,
                 "account": self.gp.account_email(int(ci["account_id"]))}
 
+    def is_direct_export(self, export_id: int) -> bool:
+        """True for a file seen in direct mode: its bytes are only in Google Photos."""
+        kind = self.gp.scalar("SELECT a.kind FROM gp_export_file e JOIN gp_archive a ON "
+                              "a.archive_id=e.archive_id WHERE e.export_id=?", (export_id,), "")
+        return bool(kind == DIRECT_KIND)
+
     def read_export_bytes(self, export_id: int, limit: int = 64 << 20) -> bytes:
         from trieur.gphotos.takeout import TakeoutSource
 
-        r = self.gp.one("SELECT e.inner_path, a.path FROM gp_export_file e JOIN gp_archive a "
-                        "ON a.archive_id=e.archive_id WHERE e.export_id=?", (export_id,))
-        if r is None:
+        r = self.gp.one("SELECT e.inner_path, a.path, a.kind FROM gp_export_file e JOIN "
+                        "gp_archive a ON a.archive_id=e.archive_id WHERE e.export_id=?",
+                        (export_id,))
+        if r is None or r[2] == DIRECT_KIND:
             return b""
         src = TakeoutSource(r[1])
         try:
@@ -307,7 +375,7 @@ class GPhotosEngine:
 
         r = self.gp.one("SELECT sha256, ext, size FROM gp_export_file WHERE export_id=?",
                         (export_id,))
-        if r is None:
+        if r is None or self.is_direct_export(export_id):
             return None
         if r["ext"] and r["ext"].lower() in (".mp4", ".mov", ".m4v", ".avi", ".mkv", ".3gp"):
             return None
@@ -321,7 +389,7 @@ class GPhotosEngine:
 
         r = self.gp.one("SELECT sha256, ext FROM gp_export_file WHERE export_id=?",
                         (export_id,))
-        if r is None:
+        if r is None or self.is_direct_export(export_id):
             return None
         return thumbnail(r["sha256"] or f"export-{export_id}",
                          io.BytesIO(self.read_export_bytes(export_id)), r["ext"], size=1600)
@@ -332,14 +400,20 @@ class GPhotosEngine:
         return local_thumbnail(path, "", size=1600)
 
     def export_viewing_copy(self, export_id: int) -> str:
-        """A real file for an exported media (staged copy for a ZIP entry), to open or play."""
+        """A real file for an exported media (staged copy for a ZIP entry), to open or play.
+
+        In direct mode the media is only in Google Photos: its address is returned.
+        """
         from trieur.gphotos.takeout import TakeoutSource
 
-        r = self.gp.one("SELECT e.inner_path, e.name, a.path FROM gp_export_file e JOIN "
-                        "gp_archive a ON a.archive_id=e.archive_id WHERE e.export_id=?",
-                        (export_id,))
+        r = self.gp.one("SELECT e.inner_path, e.name, a.path, a.kind, ci.url FROM "
+                        "gp_export_file e JOIN gp_archive a ON a.archive_id=e.archive_id "
+                        "LEFT JOIN gp_cloud_item ci ON ci.item_id=e.item_id "
+                        "WHERE e.export_id=?", (export_id,))
         if r is None:
             return ""
+        if r[3] == DIRECT_KIND:
+            return str(r[4] or "")
         src = TakeoutSource(r[2])
         try:
             local = src.local_path(r[0])

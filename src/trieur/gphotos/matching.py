@@ -68,9 +68,11 @@ class SourceCache:
             self._local.cache = cache
         src = cache.get(archive_id)
         if src is None:
-            path = self.gp.scalar("SELECT path FROM gp_archive WHERE archive_id=?",
-                                  (archive_id,), "")
-            src = TakeoutSource(str(path))
+            row = self.gp.one("SELECT path, kind FROM gp_archive WHERE archive_id=?",
+                              (archive_id,))
+            if row is None or row[1] == "direct":
+                raise TakeoutError("élément lu en mode direct : aucun export local à lire")
+            src = TakeoutSource(str(row[0]))
             cache[archive_id] = src
             with self._lock:
                 self._all.append(src)

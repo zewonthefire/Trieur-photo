@@ -84,6 +84,7 @@ class GPhotosSpace(QWidget):
         self._save_timer.timeout.connect(self._save)
         self.sources.changed.connect(self._sources_changed)
         self.sources.attest_requested.connect(self.gpe.attest_share)
+        self.sources.login_requested.connect(self._open_login)
         self.dashboard.analyze_requested.connect(self.start_analysis)
         self.dashboard.open_report_requested.connect(self._open_reports)
         self.dashboard.account_changed.connect(self._refresh_dashboard)
@@ -225,11 +226,23 @@ class GPhotosSpace(QWidget):
         cfg = self.cfg
 
         def done(res: Any) -> None:
+            for email, d in res.direct.items():
+                c = d.counters
+                self.cleanup.add_log(tr("{} : {} élément(s) dans Google Photos, {} original(aux) "
+                                        "téléchargé(s) et vérifié(s), {} déjà connu(s).")
+                                     .format(email, c.get("grid_items", 0),
+                                             c.get("downloaded", 0),
+                                             c.get("carried_files", 0)))
+                for m in d.messages:
+                    self.cleanup.add_log(f"{email} : {tr(m)}")
             for email, err in res.import_errors.items():
                 self.cleanup.add_log(f"{email} : {tr(err)}")
             self._finish(tr("Analyse terminée : {} simulation(s) produite(s).")
                          .format(len(res.dry_runs)))
             self.tabs.setCurrentWidget(self.dashboard)
+            if res.import_errors:
+                QMessageBox.warning(self, APP, "\n\n".join(
+                    f"{email} : {tr(err)}" for email, err in res.import_errors.items()))
 
         self._run("gp-analyze", lambda t, s: self.gpe.analyze(cfg, t, s), done)
 
@@ -284,6 +297,15 @@ class GPhotosSpace(QWidget):
     def _review_item(self, item_id: int) -> None:
         self.review.show_item(item_id)
         self.tabs.setCurrentWidget(self.review)
+
+    def _open_login(self, email: str) -> None:
+        try:
+            self.gpe.open_login_browser(self.sources.config(), email)
+        except Exception as exc:  # noqa: BLE001 - shown to the user
+            QMessageBox.warning(self, tr("Navigateur"), tr(str(exc)))
+            return
+        self.cleanup.add_log(tr("Navigateur ouvert pour {} : connectez-vous vous-même, puis "
+                                "laissez la fenêtre ouverte.").format(email))
 
     def _open_reports(self, account_id: int) -> None:
         if account_id:

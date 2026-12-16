@@ -1,5 +1,5 @@
-"""Sources tab: local libraries and their role, exclusions, dates, Google accounts and
-their Takeout exports, backup policy, network share attestations."""
+"""Sources tab: local libraries and their role, exclusions, dates, Google accounts (direct
+mode in the browser, or Takeout exports), backup policy, network share attestations."""
 
 from __future__ import annotations
 
@@ -41,6 +41,7 @@ ROLE_LABELS = {RootRole.PERMANENT: "Bibliothèque permanente", RootRole.TRANSIT:
 class SourcesPage(QWidget):
     changed = Signal()
     attest_requested = Signal(str)  # network device id attested by the user
+    login_requested = Signal(str)  # e-mail of the account whose browser should open
 
     def __init__(self) -> None:
         super().__init__()
@@ -109,7 +110,7 @@ class SourcesPage(QWidget):
         lay.addWidget(g2)
 
         # accounts and exports
-        g3 = QGroupBox(tr("Comptes Google et exports Takeout"))
+        g3 = QGroupBox(tr("Comptes Google"))
         g3l = QHBoxLayout(g3)
         left = QVBoxLayout()
         self.accounts = QListWidget()
@@ -125,8 +126,20 @@ class SourcesPage(QWidget):
         ab.addWidget(b_rm)
         left.addLayout(ab)
         right = QVBoxLayout()
+        self.mode = QLabel()
+        self.mode.setWordWrap(True)
+        right.addWidget(self.mode)
+        lb = QHBoxLayout()
+        self.login_btn = QPushButton(tr("Ouvrir le navigateur de connexion"))
+        self.login_btn.setToolTip(tr("Ouvre Edge ou Chrome avec un profil réservé à ce compte. "
+                                     "Connectez-vous vous-même : aucun mot de passe n'est lu "
+                                     "ni conservé."))
+        self.login_btn.clicked.connect(self._login)
+        lb.addWidget(self.login_btn)
+        lb.addStretch(1)
+        right.addLayout(lb)
         self.takeouts = QListWidget()
-        right.addWidget(QLabel(tr("Archives ZIP ou dossiers Takeout du compte sélectionné")))
+        right.addWidget(QLabel(tr("Exports Takeout du compte sélectionné (facultatif)")))
         right.addWidget(self.takeouts)
         tb = QHBoxLayout()
         for text, slot in ((tr("Ajouter des archives ZIP…"), self._add_zips),
@@ -284,8 +297,29 @@ class SourcesPage(QWidget):
 
     def _account_selected(self, row: int) -> None:
         self.takeouts.clear()
-        if 0 <= row < len(self._cfg.accounts):
-            self.takeouts.addItems(self._cfg.accounts[row].takeout_sources)
+        acc = self._cfg.accounts[row] if 0 <= row < len(self._cfg.accounts) else None
+        self.login_btn.setEnabled(acc is not None)
+        if acc is None:
+            self.mode.setText(tr("Ajoutez un compte Google."))
+            return
+        self.takeouts.addItems(acc.takeout_sources)
+        if acc.direct:
+            self.mode.setText(tr(
+                "Mode direct : la bibliothèque Google Photos de ce compte sera lue dans son "
+                "navigateur, sans export Takeout. Ouvrez le navigateur de connexion, "
+                "connectez-vous et laissez la fenêtre ouverte pendant l'analyse."))
+        else:
+            self.mode.setText(tr(
+                "Mode Takeout : l'inventaire vient des exports ci-dessous. Retirez-les tous "
+                "pour passer en mode direct."))
+        item = self.accounts.item(row)
+        if item is not None:
+            item.setToolTip(tr("Mode direct") if acc.direct else tr("Mode Takeout"))
+
+    def _login(self) -> None:
+        acc = self._current_account()
+        if acc is not None:
+            self.login_requested.emit(acc.email)
 
     def _add_account(self) -> None:
         email, ok = QInputDialog.getText(self, tr("Compte Google"),

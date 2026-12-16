@@ -1,14 +1,15 @@
 """The CloudDriver interface and the immediate-stop conditions.
 
-The interface exposes exactly six operations. It has no operation that removes media
+The interface exposes a handful of operations. It has no operation that removes media
 for good: the trash is the only destination, and the user keeps control of it.
 """
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import dataclass
 from enum import StrEnum
-from typing import Protocol
+from typing import IO, Protocol
 
 
 class StopKind(StrEnum):
@@ -57,6 +58,24 @@ class DownloadedFile:
     size: int
 
 
+@dataclass(frozen=True, slots=True)
+class GridEntry:
+    """One tile of the library grid: the item's link and its accessible label."""
+
+    url: str
+    label: str
+
+
+@dataclass
+class LibraryListing:
+    entries: list[GridEntry]
+    complete: bool  # True when the end of the grid was reached
+
+
+# inspect(name, opener): opener() gives a fresh binary stream on the downloaded file.
+DownloadInspector = Callable[[str, Callable[[], IO[bytes]]], None]
+
+
 class CloudDriver(Protocol):
     def current_account(self) -> str:
         """E-mail address shown by the page; raises DriverStop when it cannot be read."""
@@ -70,8 +89,17 @@ class CloudDriver(Protocol):
         """Show the item; raises DriverStop unless exactly that item is displayed."""
         ...
 
-    def download_original(self, url: str) -> list[DownloadedFile]:
-        """Download the stored original(s) of the open item and hash them."""
+    def download_original(self, url: str, inspect: DownloadInspector | None = None,
+                          ) -> list[DownloadedFile]:
+        """Download the stored original(s) of the open item and hash them.
+
+        *inspect(name, opener)* may read each downloaded file before it is deleted.
+        """
+        ...
+
+    def list_library(self, should_stop: Callable[[], bool] | None = None,
+                     on_progress: Callable[[int], None] | None = None) -> LibraryListing:
+        """Scroll the library grid from top to bottom and collect every tile (read-only)."""
         ...
 
     def move_to_trash(self, url: str) -> None:

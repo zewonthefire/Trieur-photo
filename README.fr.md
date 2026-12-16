@@ -324,10 +324,12 @@ uniquement les photos et vidéos dont une copie identique existe sur vos disques
 avec **Espace : Nettoyage Google Photos** en haut de la fenêtre. Cinq onglets :
 
 1. **Sources** : dossiers locaux (bibliothèque permanente ou transit), comptes Google
-   (adresse seulement, jamais de mot de passe) et exports Google Takeout de chaque compte
-   (les ZIP sont lus sans extraction), politique de sauvegarde (par défaut : deux copies
-   vérifiées sur deux disques physiques distincts).
-2. **Tableau de bord** : *Lancer l'analyse* importe, indexe, compare et produit une
+   (adresse seulement, jamais de mot de passe), politique de sauvegarde (par défaut : deux
+   copies vérifiées sur deux disques physiques distincts). Un compte est lu
+   **directement dans son navigateur** (nouveau en 1.3.0 : cliquez *Ouvrir le navigateur
+   de connexion*, connectez-vous, laissez la fenêtre ouverte), ou depuis ses exports
+   Google Takeout si vous en ajoutez (les ZIP sont lus sans extraction).
+2. **Tableau de bord** : *Lancer l'analyse* fait l'inventaire Google Photos, indexe, compare et produit une
    simulation par compte. Rien n'est modifié.
 3. **Résultats** : chaque élément cloud avec sa couleur (vert = copie exacte, tous les
    contrôles passés ; orange = revue manuelle ; rouge = sauvegarde locale manquante ;

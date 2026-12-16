@@ -23,8 +23,8 @@ NOT_UI = {"Janvier", "Février", "Mars", "Avril", "Mai", "Juin", "Juillet", "Ao�
           "Langue de l'interface / Interface language",
           "La langue sera appliquée au prochain démarrage. Redémarrer maintenant ?"}
 SKIP_FILES = {"i18n_en.py", "i18n_en_gphotos.py",
-              # Google's own interface labels, matched on the page, never shown
-              "selectors.py", "i18n.py", "selftest.py", "cli.py", "__main__.py"}
+              # Google's own interface labels, matched or parsed on the page, never shown
+              "selectors.py", "gridlabel.py", "i18n.py", "selftest.py", "cli.py", "__main__.py"}
 
 
 def _template(node: ast.AST) -> str | None:

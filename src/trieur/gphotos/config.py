@@ -53,6 +53,11 @@ class AccountConfig:
     takeout_sources: list[str] = field(default_factory=list)  # ZIP files or folders
     browser_port: int = 0  # 0 = automatic (one port per account)
 
+    @property
+    def direct(self) -> bool:
+        """No Takeout export: the library is read in the browser (direct mode)."""
+        return not self.takeout_sources
+
     def to_dict(self) -> dict[str, Any]:
         return asdict(self)
 
@@ -84,6 +89,10 @@ class GPhotosConfig:
     browser_channel: str = "msedge"  # msedge | chrome
     ui_language: str = "fr"  # Google Photos interface language for the selector set
     rehash_max_age_s: int = 600  # check 3: local re-hash at most 10 minutes old
+    # direct mode (account without Takeout): inventory through the browser
+    direct_interval_s: float = 1.0  # pause between two downloads of originals
+    direct_max_downloads: int = 2000  # per analysis; the rest waits for the next one
+    direct_date_tolerance_s: int = 2  # grid date vs local EXIF date
 
     def __post_init__(self) -> None:
         self.local_roots = [r if isinstance(r, LocalRoot) else LocalRoot(**r)
@@ -100,6 +109,9 @@ class GPhotosConfig:
         self.pilot_size = max(1, int(self.pilot_size))
         self.daily_cap = max(1, int(self.daily_cap))
         self.interval_s = max(0.0, float(self.interval_s))
+        self.direct_interval_s = max(0.0, float(self.direct_interval_s))
+        self.direct_max_downloads = max(1, int(self.direct_max_downloads))
+        self.direct_date_tolerance_s = max(0, int(self.direct_date_tolerance_s))
 
     # ------------------------------------------------------------------ derived
     def required_copies(self) -> int:
@@ -190,6 +202,9 @@ def validate(cfg: GPhotosConfig, check_disk: bool = True) -> tuple[list[str], li
         if e in emails:
             errors.append(f"Compte Google en double : {a.email}")
         emails.add(e)
+        if a.direct:
+            warnings.append(f"Compte {a.email} en mode direct (sans Takeout) : ouvrez son "
+                            "navigateur de connexion et connectez-vous avant l'analyse.")
         for src in a.takeout_sources:
             for root in permanent:
                 if paths.is_within(src, root.path) and not root.validated:
