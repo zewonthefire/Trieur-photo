@@ -63,8 +63,9 @@ class BatchFailed(ExifToolError):
     pass
 
 
-def assert_read_only(args: Sequence[str]) -> None:
+def assert_read_only(args: Sequence[str], tags: Sequence[str] = TAGS) -> None:
     """Refuse any option outside the read-only whitelist."""
+    allowed_tags = frozenset(tags) | frozenset(TAGS)
     allowed_values = {"filename=utf8", "utf8", "largefilesupport=1", "WindowsLongPath=1",
                       "IgnoreMinorErrors=1"}
     for a in args:
@@ -77,17 +78,24 @@ def assert_read_only(args: Sequence[str]) -> None:
             raise UnsafeCommand(a)
         if a in READ_OPTIONS:
             continue
-        if a[1:] in TAGS:
+        if a[1:] in allowed_tags:
             continue
         if a.startswith("-execute") and a[8:].isdigit():
             continue
         raise UnsafeCommand(a)
 
 
-def build_read_args(files: Sequence[str]) -> list[str]:
-    """Arguments for one batch. Every file must be an absolute path."""
-    args = list(READ_OPTIONS) + [f"-{t}" for t in TAGS]
-    assert_read_only(args)
+def build_read_args(files: Sequence[str], tags: Sequence[str] = TAGS) -> list[str]:
+    """Arguments for one batch. Every file must be an absolute path.
+
+    *tags* lets another module read a different set of tags (still read-only: each
+    tag is a plain name, optionally with ``#`` for its numeric value).
+    """
+    for t in tags:
+        if not re.fullmatch(r"[A-Za-z0-9]+#?", t):
+            raise UnsafeCommand(t)
+    args = list(READ_OPTIONS) + [f"-{t}" for t in tags]
+    assert_read_only(args, tags)
     for f in files:
         if not os.path.isabs(f) or "\n" in f or "\r" in f:
             raise UnsafeCommand(f)
@@ -249,8 +257,10 @@ class ExifToolPool:
     """Pool of persistent processes; ``read`` streams results batch by batch."""
 
     def __init__(self, exe: str | None = None, workers: int = 2, batch_size: int = 200,
-                 base_timeout: float = 30.0, per_file_timeout: float = 2.0):
+                 base_timeout: float = 30.0, per_file_timeout: float = 2.0,
+                 tags: Sequence[str] = TAGS):
         self.exe = exe or locate_exiftool()
+        self.tags = tuple(tags)
         self.workers = max(1, workers)
         self.batch_size = max(1, batch_size)
         self.base_timeout = base_timeout
@@ -312,7 +322,7 @@ class ExifToolPool:
                     + self._run_with_bisect(proc, files[mid:]))
 
     def _run_once(self, proc: ExifToolProcess, files: list[str]) -> list[MetaResult]:
-        args = build_read_args(files)
+        args = build_read_args(files, self.tags)
         with self._lock:
             self.calls += 1
         raw = proc.execute(args, self.base_timeout + self.per_file_timeout * len(files))

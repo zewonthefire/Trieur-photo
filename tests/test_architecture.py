@@ -19,6 +19,13 @@ FORBIDDEN_METHODS = {"unlink", "rmdir", "rename", "symlink_to", "hardlink_to", "
 # Modules allowed to write in the application data folder (database, settings, reports).
 APP_DATA_WRITERS = {"core/config.py", "core/store.py", "core/reports.py", "core/api.py",
                     "gui/app.py"}
+# Google Photos module: settings, metadata archive, reports and browser profiles, all in
+# the application data folder; staging.py alone creates and removes files, inside
+# <data>/gphotos/staging only (guarded).
+APP_DATA_WRITERS |= {"gphotos/config.py", "gphotos/importer.py", "gphotos/reports.py",
+                     "gphotos/staging.py", "gphotos/browser/playwright_driver.py"}
+ATOMIC_SAVES = {"core/config.py", "gphotos/config.py"}
+
 
 
 def modules() -> list[Path]:
@@ -33,13 +40,14 @@ def test_only_fsops_modifies_files() -> None:
     offenders = []
     for path in modules():
         r = rel(path)
-        if r in ("core/fsops.py", "selftest.py"):  # selftest: its own TemporaryDirectory only
+        if r in ("core/fsops.py", "selftest.py", "gphotos/staging.py"):
+            # selftest: its own TemporaryDirectory only; staging: guarded staging folder
             continue
         tree = ast.parse(path.read_text(encoding="utf-8"))
         for node in ast.walk(tree):
             if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute):
                 f = node.func
-                if (r, getattr(f.value, "id", ""), f.attr) == ("core/config.py", "os", "replace"):
+                if r in ATOMIC_SAVES and (getattr(f.value, "id", ""), f.attr) == ("os", "replace"):
                     continue  # atomic save of config.json in the app data folder
                 if isinstance(f.value, ast.Name) and (f.value.id, f.attr) in FORBIDDEN_CALLS:
                     offenders.append(f"{r}:{node.lineno} {f.value.id}.{f.attr}")
@@ -55,7 +63,7 @@ def test_no_replace_or_move_anywhere() -> None:
         text = path.read_text(encoding="utf-8")
         assert "shutil.move" not in text, rel(path)
         if rel(path) not in ("core/fsops.py",):
-            assert "os.replace(" not in text or rel(path) == "core/config.py", rel(path)
+            assert "os.replace(" not in text or rel(path) in ATOMIC_SAVES, rel(path)
 
 
 def test_writing_open_only_in_allowed_modules() -> None:

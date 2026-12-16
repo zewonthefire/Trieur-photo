@@ -64,7 +64,7 @@ warn_unused_configs = true
 ignore_missing_imports = true
 
 [[tool.mypy.overrides]]
-module = ["trieur.core.*", "trieur.cli"]
+module = ["trieur.core.*", "trieur.cli", "trieur.gphotos.*"]
 strict = true
 
 [tool.pytest.ini_options]
