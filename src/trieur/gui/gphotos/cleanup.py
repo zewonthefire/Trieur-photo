@@ -167,7 +167,8 @@ class CleanupPage(QWidget):
         self.status = QLabel()
         self.status.setWordWrap(True)
         lay.addWidget(self.status)
-        manual = QGroupBox(tr("Suppression manuelle (éléments approuvés hors automate)"))
+        manual = QGroupBox(tr("Suppression manuelle : liens directs des éléments éligibles et "
+                              "des éléments approuvés en revue"))
         ml = QVBoxLayout(manual)
         self.manual = QListWidget()
         self.manual.setSelectionMode(QAbstractItemView.SelectionMode.ExtendedSelection)

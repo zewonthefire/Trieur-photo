@@ -69,7 +69,7 @@ STAT_LABELS = (
     ("local_media", "Médias locaux indexés"), ("exact", "Copies binaires exactes"),
     ("visual", "Contenu visuel identique"), ("probable", "Correspondances probables"),
     ("candidates", "Candidats (métadonnées)"), ("missing", "Absents en local"),
-    ("protected", "Protégés"), ("ambiguous", "Ambigus"),
+    ("protected", "Protégés (gardés dans le cloud)"), ("ambiguous", "Ambigus"),
     ("backup_failed", "Échecs de vérification de sauvegarde"),
     ("cloud_identified", "Éléments cloud identifiés"),
     ("eligible", "Éligibles à la suppression"), ("manual_review", "Revue manuelle"),

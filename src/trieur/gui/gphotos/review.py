@@ -7,11 +7,12 @@ from datetime import datetime
 from typing import Any
 
 from PySide6.QtCore import Qt, QUrl, Signal
-from PySide6.QtGui import QDesktopServices, QPixmap
+from PySide6.QtGui import QDesktopServices, QPixmap, QResizeEvent
 from PySide6.QtWidgets import (
     QComboBox,
     QGridLayout,
     QHBoxLayout,
+    QHeaderView,
     QLabel,
     QMessageBox,
     QPushButton,
@@ -51,9 +52,13 @@ class ImagePane(QScrollArea):
             self.label.adjustSize()
 
     def zoom(self, percent: int) -> None:
+        """``percent`` of the size that fits the pane (100 = whole image visible)."""
         if self._pix is None:
             return
-        w = max(1, int(self._pix.width() * percent / 100))
+        vp = self.viewport().size()
+        fit = min(max(1, vp.width() - 4) / self._pix.width(),
+                  max(1, vp.height() - 4) / self._pix.height())
+        w = max(1, int(self._pix.width() * fit * percent / 100))
         self.label.setPixmap(self._pix.scaledToWidth(w, Qt.TransformationMode.SmoothTransformation))
         self.label.adjustSize()
 
@@ -112,7 +117,11 @@ class ReviewPage(QWidget):
         lay.addLayout(panes, 3)
         self.diff = QTableWidget(0, 3)
         self.diff.setHorizontalHeaderLabels([tr("Critère"), tr("Exporté"), tr("Local")])
-        self.diff.horizontalHeader().setStretchLastSection(True)
+        hh = self.diff.horizontalHeader()
+        hh.setSectionResizeMode(0, QHeaderView.ResizeMode.ResizeToContents)
+        hh.setSectionResizeMode(1, QHeaderView.ResizeMode.Stretch)
+        hh.setSectionResizeMode(2, QHeaderView.ResizeMode.Stretch)
+        self.diff.verticalHeader().hide()
         lay.addWidget(self.diff, 2)
         acts = QHBoxLayout()
         self.buttons: dict[Decision, QPushButton] = {}
@@ -237,6 +246,10 @@ class ReviewPage(QWidget):
                 if j and a != b and a and b:
                     item.setForeground(Qt.GlobalColor.darkRed)
                 self.diff.setItem(i, j, item)
+
+    def resizeEvent(self, event: QResizeEvent) -> None:
+        super().resizeEvent(event)
+        self._zoom(self.zoom.value())
 
     def _zoom(self, value: int) -> None:
         self.left.zoom(value)

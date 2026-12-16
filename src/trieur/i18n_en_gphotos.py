@@ -189,6 +189,7 @@ EN_GPHOTOS: dict[str, str] = {
     'Candidats (métadonnées)': 'Candidates (metadata)',
     'Absents en local': 'Missing locally',
     'Protégés': 'Protected',
+    'Protégés (gardés dans le cloud)': 'Protected (kept in the cloud)',
     'Ambigus': 'Ambiguous',
     'Échecs de vérification de sauvegarde': 'Backup verification failures',
     'Éléments cloud identifiés': 'Identified cloud items',
@@ -291,8 +292,9 @@ EN_GPHOTOS: dict[str, str] = {
     'Arrêter': 'Stop',
     'Ouvrir la corbeille Google Photos': 'Open the Google Photos trash',
     "Exporter le journal d'audit": 'Export the audit log',
-    'Suppression manuelle (éléments approuvés hors automate)':
-        'Manual deletion (approved items outside automation)',
+    'Suppression manuelle : liens directs des éléments éligibles et des éléments approuvés en '
+    'revue':
+        'Manual deletion: direct links of eligible items and of items approved in review',
     'Ouvrir le lien': 'Open the link',
     'Je les ai supprimés moi-même': 'I deleted them myself',
     'Journal': 'Log',

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import html
 from datetime import datetime
 from typing import Any
 
@@ -154,6 +155,7 @@ class ResultsPage(QWidget):
     def __init__(self, gpe: GPhotosEngine) -> None:
         super().__init__()
         self.gpe = gpe
+        self._sized = False
         lay = QVBoxLayout(self)
         bar = QHBoxLayout()
         self.account = QComboBox()
@@ -241,6 +243,11 @@ class ResultsPage(QWidget):
 
     def apply(self) -> None:
         self.model.refresh(self.current_query())
+        if not self._sized and self.model.total:
+            self._sized = True
+            self.table.resizeColumnsToContents()
+            for col in range(self.model.columnCount()):
+                self.table.setColumnWidth(col, min(self.table.columnWidth(col), 260))
         self.count.setText(f"{self.model.total} {tr('éléments')}")
 
     def selected_ids(self) -> list[int]:
@@ -279,10 +286,17 @@ class ResultsPage(QWidget):
             self.preview.setText(tr("Pas d'aperçu"))
         from trieur.gui.gphotos.common import check_label, result_label
 
-        lines = [f"<b>{r['title']}</b>", detail.get("account", ""), r["url"] or ""]
+        lines = [f"<b>{html.escape(str(r['title']))}</b>", detail.get("account", ""),
+                 r["url"] or ""]
+        shown: set[tuple[int, str, str]] = set()
         for c, res, why in r["results"]:
-            lines.append(f"{int(c)}. {check_label(int(c))} : {result_label(res)}"
-                         + (f" — {why}" if why and res != "pass" else ""))
+            if (int(c), res, why) in shown:
+                continue
+            shown.add((int(c), res, why))
+            label = result_label(res)
+            reason = tr(why) if why and res != "pass" and tr(why) != label else ""
+            lines.append(f"{int(c)}. {check_label(int(c))} : {label}"
+                         + (f" — {html.escape(reason)}" if reason else ""))
         if detail.get("albums"):
             lines.append(tr("Albums : ") + ", ".join(detail["albums"]))
         self.detail.setText("<br>".join(lines))

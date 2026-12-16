@@ -116,7 +116,7 @@ def _stats_html(stats: dict[str, Any]) -> str:
         "local_media": "Médias locaux indexés", "exact": "Copies binaires exactes",
         "visual": "Contenu visuel identique", "probable": "Correspondances probables",
         "candidates": "Candidats (métadonnées)", "missing": "Absents en local",
-        "protected": "Protégés", "ambiguous": "Ambigus", "backup_failed":
+        "protected": "Protégés (gardés dans le cloud)", "ambiguous": "Ambigus", "backup_failed":
         "Échecs de vérification de sauvegarde", "cloud_identified": "Éléments cloud identifiés",
         "eligible": "Éligibles à la suppression",
         "eligible_bytes": "Volume exporté éligible (octets)",

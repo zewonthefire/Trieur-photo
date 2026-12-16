@@ -17,6 +17,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from trieur import i18n
 from trieur.gui.common import human_int, human_size, tr
 from trieur.gui.gphotos.common import STAT_LABELS
 
@@ -99,7 +100,9 @@ class DashboardPage(QWidget):
         s = data.get("stats", {})
         self.tiles["local"].setText(f"{human_int(data.get('local_files', 0))} · "
                                     f"{human_size(data.get('local_bytes', 0))}")
-        self.tiles["coverage"].setText(f"{data.get('coverage', 0)} %")
+        cov = f"{float(data.get('coverage', 0)):.1f}"
+        self.tiles["coverage"].setText((cov if i18n.language() == "en" else cov.replace(".", ","))
+                                       + " %")
         self.tiles["removable"].setText(human_size(s.get("eligible_bytes", 0)))
         for key, _label in STAT_LABELS:
             self.tiles[key].setText(human_int(int(s.get(key, 0))))
