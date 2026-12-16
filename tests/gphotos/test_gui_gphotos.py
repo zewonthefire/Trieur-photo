@@ -223,3 +223,19 @@ def test_direct_inventory_reports_what_it_downloads(direct_world) -> None:  # no
               sink=lambda e: seen.append(e.current) if isinstance(e, ProgressEvent) else None)
     assert any("défilement de la grille" in c for c in seen)
     assert any("téléchargement et SHA-256" in c and "direct@example.com" in c for c in seen)
+
+
+def test_connection_test_button(qtbot, space, monkeypatch) -> None:  # type: ignore[no-untyped-def]
+    s, g, acc = space
+    shown: list[str] = []
+    monkeypatch.setattr(QMessageBox, "information", lambda _p, _t, text: shown.append(text))
+    monkeypatch.setattr(QMessageBox, "warning", lambda _p, _t, text: shown.append("W" + text))
+    email = next(iter(acc))
+    fake = FakeGooglePhotos(account=email)
+    fake.items["AF1QipGUI0001"] = FakeItem(b"x", "a.jpg")
+    monkeypatch.setattr(g, "playwright_driver_factory", lambda _cfg: lambda _e: make_driver(fake))
+    s.sources.accounts.setCurrentRow(0)
+    s.sources.test_btn.click()
+    idle(qtbot, s)
+    assert shown and "✔ Compte connecté" in shown[0] and "✘" not in shown[0]
+    assert fake.trash_calls == []

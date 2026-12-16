@@ -73,6 +73,7 @@ class FakeGooglePhotos:
     trash_calls: list[str] = field(default_factory=list)
     navigations: int = 0
     crash_after_trash_click: bool = False
+    plain_account_label: bool = False  # account menu without the "Compte Google :" prefix
     grid_page: int = 3  # tiles rendered per screen of the library grid
     grid_scrolls: int = 0
 
@@ -106,7 +107,8 @@ class SimPage:
             return []
         email = f.other_account or f.account
         label = "Compte Google" if f.lang == "fr" else "Google Account"
-        els = [("button", f"{label} : Test User ({email})")]
+        els = [("link", f"Test User\n{email}") if f.plain_account_label
+               else ("button", f"{label} : Test User ({email})")]
         item = self._item()
         if item is not None:
             if f.ui_changed:
@@ -209,6 +211,12 @@ class SimPage:
         p = target_dir / item.name
         p.write_bytes(data)
         return p
+
+    def labels_with_email(self) -> list[str]:
+        return [n for _r, n in self._elements() if "@" in n]
+
+    def language(self) -> str:
+        return "" if self._state() != "ok" else self.f.lang
 
     # library grid
     def _grid(self) -> list[tuple[str, FakeItem]]:

@@ -24,14 +24,19 @@ from trieur.gphotos.browser.driver import (
     StopKind,
 )
 from trieur.gphotos.browser.selectors import (
+    SETS,
     Sel,
     SelectorSet,
     canonical_item_url,
     item_id_from_url,
 )
 
+# (passed, check, detail) for the connection test shown to the user
+Diagnosis = list[tuple[bool, str, str]]
+
 # The grid loads lazily: a scroll that brings nothing new is retried a few times.
 GRID_IDLE_ROUNDS = 4
+ACCOUNT_WAIT_ROUNDS = 30
 GRID_MAX_ROUNDS = 200_000
 
 
@@ -67,6 +72,14 @@ class Page(Protocol):
 
     def scroll_grid(self) -> bool:
         """Scroll the grid down by about one screen; False when it can go no further."""
+        ...
+
+    def labels_with_email(self) -> list[str]:
+        """Accessible labels of the page that contain an e-mail address (account menu)."""
+        ...
+
+    def language(self) -> str:
+        """Language of the page (``<html lang>``), "" when unknown."""
         ...
 
 
@@ -117,25 +130,114 @@ class GooglePhotosDriver:
         if dialogs:
             raise DriverStop(StopKind.UNEXPECTED_DIALOG, " | ".join(dialogs)[:200])
 
+    def _adapt_language(self) -> None:
+        """Pick the selector set of the language the page is actually shown in."""
+        if self.page.count(self.sel.account_button) == 1:
+            return
+        for cand in SETS.values():
+            if cand is not self.sel and self.page.count(cand.account_button) == 1:
+                self.sel = cand
+                return
+        lang = (self.page.language() or "").split("-")[0].lower()
+        if lang in SETS and SETS[lang] is not self.sel:
+            self.sel = SETS[lang]
+
     def current_account(self) -> str:
+        # the account menu is drawn after the page loads: wait up to ~15 s for it
+        for _ in range(ACCOUNT_WAIT_ROUNDS):
+            try:
+                return self._read_account()
+            except DriverStop as exc:
+                if exc.kind != StopKind.UI_CHANGED or "introuvable" not in exc.detail:
+                    raise
+            self.page.wait(500)
+        return self._read_account()
+
+    def _read_account(self) -> str:
         self._guard()
-        if self.page.count(self.sel.account_button) != 1:
+        self._adapt_language()
+        names: list[str] = []
+        if self.page.count(self.sel.account_button) == 1:
+            names.append(self.page.name_of(self.sel.account_button))
+        names += self.page.labels_with_email()  # account menu labelled differently
+        emails: list[str] = []
+        for name in names:
+            m = re.search(self.sel.account_email_re, name)
+            if m:
+                e = m.group("email").strip()
+                if e.casefold() not in (x.casefold() for x in emails):
+                    emails.append(e)
+        if not emails:
             raise DriverStop(StopKind.UI_CHANGED, "bouton du compte introuvable")
-        name = self.page.name_of(self.sel.account_button)
-        m = re.search(self.sel.account_email_re, name)
-        if not m:
-            raise DriverStop(StopKind.UI_CHANGED, "adresse du compte illisible")
-        return m.group("email").strip()
+        if len(emails) > 1 and self.page.count(self.sel.account_button) != 1:
+            raise DriverStop(StopKind.UI_CHANGED,
+                             f"plusieurs adresses sur la page : {', '.join(emails[:3])}")
+        return emails[0]
 
     def conformity_check(self) -> list[str]:
-        problems = []
         try:
             self._guard()
+            self.current_account()
         except DriverStop as exc:
             return [str(exc)]
-        if self.page.count(self.sel.account_button) != 1:
-            problems.append("repère manquant : bouton du compte Google")
-        return problems
+        return []
+
+    def diagnose(self, open_one: bool = True) -> Diagnosis:
+        """Read-only connection test: page, account, grid, one item opened and downloaded.
+
+        Nothing is clicked except the download shortcut; the file is hashed and deleted.
+        """
+        from trieur.gphotos.gridlabel import parse_label
+
+        out: Diagnosis = []
+        try:
+            self.page.goto(self.sel.library_url)
+            self.page.wait(self.settle_ms * 2)
+            self._guard()
+            out.append((True, "Page Google Photos ouverte", self.page.url))
+        except DriverStop as exc:
+            out.append((False, "Page Google Photos ouverte", str(exc)))
+            return out
+        except Exception as exc:  # noqa: BLE001 - shown to the user
+            out.append((False, "Page Google Photos ouverte", str(exc)[:200]))
+            return out
+        try:
+            email = self.current_account()
+            out.append((True, "Compte connecté", email))
+        except DriverStop as exc:
+            out.append((False, "Compte connecté", str(exc)))
+        out.append((True, "Langue de l'interface reconnue", self.sel.lang))
+        tiles = [(canonical_item_url(h), lbl) for h, lbl in self.page.grid_items()]
+        tiles = [(u, lbl) for u, lbl in tiles if u]
+        dated = [lbl for _u, lbl in tiles if parse_label(lbl).when is not None]
+        detail = f"{len(tiles)} vignette(s), {len(dated)} avec une date lisible"
+        if tiles:
+            detail += f" ; exemple : « {tiles[0][1][:80]} »"
+        out.append((bool(tiles), "Grille de photos lue", detail))
+        if tiles and len(dated) < len(tiles):
+            out.append((True, "Dates des vignettes",
+                        "certaines dates sont illisibles : ces éléments seront téléchargés "
+                        "pour vérification (plus lent, mais sans risque)"))
+        if not (open_one and tiles):
+            return out
+        url = tiles[0][0]
+        try:
+            self.open_item(url)
+            out.append((True, "Visionneuse reconnue (boutons Infos et Supprimer)", url))
+        except AlreadyInTrash:
+            out.append((True, "Visionneuse reconnue", "élément déjà dans la corbeille"))
+            return out
+        except DriverStop as exc:
+            out.append((False, "Visionneuse reconnue (boutons Infos et Supprimer)", str(exc)))
+            return out
+        try:
+            files = self.download_original(url)
+            text = ", ".join(f"{f.name} ({f.size} octets, SHA-256 {f.sha256[:12]}…)"
+                             for f in files)
+            out.append((bool(files), "Téléchargement de l'original (effacé aussitôt)", text))
+        except DriverStop as exc:
+            out.append((False, "Téléchargement de l'original (effacé aussitôt)", str(exc)))
+        return out
 
     # -------------------------------------------------------------- item
     def _base(self, url: str) -> str:

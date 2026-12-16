@@ -58,7 +58,9 @@ C'est le mode d'un compte sans export Takeout. Avant l'analyse :
 1. dans *Sources*, sélectionnez le compte et cliquez **Ouvrir le navigateur de
    connexion** : Edge (ou Chrome) s'ouvre sur un profil réservé à ce compte ;
 2. connectez-vous vous-même à Google Photos, puis **laissez la fenêtre ouverte** ;
-3. lancez l'analyse depuis le tableau de bord.
+3. cliquez **Tester la connexion** : chaque point (compte, langue, grille, visionneuse,
+   téléchargement d'un original effacé aussitôt) s'affiche ✔ ou ✘, sans rien supprimer ;
+4. lancez l'analyse depuis le tableau de bord.
 
 Ce que fait l'analyse, pour chaque compte en mode direct (plusieurs comptes en même
 temps) :

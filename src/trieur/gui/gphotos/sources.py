@@ -42,6 +42,7 @@ class SourcesPage(QWidget):
     changed = Signal()
     attest_requested = Signal(str)  # network device id attested by the user
     login_requested = Signal(str)  # e-mail of the account whose browser should open
+    test_requested = Signal(str)  # e-mail of the account whose connection is tested
 
     def __init__(self) -> None:
         super().__init__()
@@ -136,6 +137,12 @@ class SourcesPage(QWidget):
                                      "ni conservé."))
         self.login_btn.clicked.connect(self._login)
         lb.addWidget(self.login_btn)
+        self.test_btn = QPushButton(tr("Tester la connexion"))
+        self.test_btn.setToolTip(tr("Vérifie, sans rien supprimer ni modifier, que l'application "
+                                    "voit votre compte, lit la grille de photos, reconnaît la "
+                                    "visionneuse et sait télécharger un original."))
+        self.test_btn.clicked.connect(self._test)
+        lb.addWidget(self.test_btn)
         lb.addStretch(1)
         right.addLayout(lb)
         self.takeouts = QListWidget()
@@ -299,6 +306,7 @@ class SourcesPage(QWidget):
         self.takeouts.clear()
         acc = self._cfg.accounts[row] if 0 <= row < len(self._cfg.accounts) else None
         self.login_btn.setEnabled(acc is not None)
+        self.test_btn.setEnabled(acc is not None)
         if acc is None:
             self.mode.setText(tr("Ajoutez un compte Google."))
             return
@@ -315,6 +323,11 @@ class SourcesPage(QWidget):
         item = self.accounts.item(row)
         if item is not None:
             item.setToolTip(tr("Mode direct") if acc.direct else tr("Mode Takeout"))
+
+    def _test(self) -> None:
+        acc = self._current_account()
+        if acc is not None:
+            self.test_requested.emit(acc.email)
 
     def _login(self) -> None:
         acc = self._current_account()

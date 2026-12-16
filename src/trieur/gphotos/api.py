@@ -551,6 +551,28 @@ class GPhotosEngine:
 
         return factory
 
+    def test_connection(self, cfg: GPhotosConfig, email: str,
+                        driver_factory: DriverFactoryFor | None = None,
+                        ) -> list[tuple[bool, str, str]]:
+        """Read-only test of one account's browser: nothing is moved or deleted."""
+        factory = driver_factory or self.playwright_driver_factory(cfg)
+        try:
+            drv = factory(email)
+        except DriverStop as exc:
+            return [(False, "Navigateur du compte", str(exc))]
+        try:
+            lines = [(True, "Navigateur du compte", f"port {self.browser_port(cfg, email)}")]
+            lines += drv.diagnose()
+            shown = next((d for ok, c, d in lines if ok and c == "Compte connecté"), "")
+            if shown and shown.casefold() != email.strip().casefold():
+                lines.append((False, "Bon compte", f"{shown} au lieu de {email}"))
+            self.gp.attest("connection_test", email,
+                           "; ".join(f"{'ok' if ok else 'échec'} {c}" for ok, c, _d in lines))
+            return lines
+        finally:
+            with contextlib.suppress(Exception):  # browser already gone
+                drv.close()
+
     def browser_port(self, cfg: GPhotosConfig, email: str) -> int:
         for i, a in enumerate(cfg.accounts):
             if a.email.casefold() == email.casefold():

@@ -266,3 +266,43 @@ def test_download_cap_defers_the_rest(direct_world) -> None:
     assert c["downloaded"] == 2 and c["deferred"] == 3
     res = g.analyze(cfg.copy(direct_max_downloads=2), driver_factory=lambda _e: make_driver(fake))
     assert res.direct[EMAIL].counters["downloaded"] == 2  # the next ones, not the same
+
+
+# ---------------------------------------------------------------------- connection test
+def test_interface_language_is_detected_from_the_page() -> None:
+    from trieur.gphotos.browser.selectors import selector_set
+
+    fake = FakeGooglePhotos(account=EMAIL, lang="en")
+    drv = GooglePhotosDriver(SimPage(fake), selector_set("fr"), lambda: Path("."),
+                             lambda _d: None, settle_ms=0)
+    assert drv.current_account() == EMAIL
+    assert drv.sel.lang == "en"
+
+
+def test_account_found_without_the_usual_button_label() -> None:
+    fake = FakeGooglePhotos(account=EMAIL, plain_account_label=True)
+    assert make_driver(fake).current_account() == EMAIL
+    assert make_driver(fake).conformity_check() == []
+
+
+def test_connection_test_reports_each_step_and_changes_nothing() -> None:
+    fake = FakeGooglePhotos(account=EMAIL)
+    fake.items["AF1QipTEST0001"] = FakeItem(b"original", "IMG_1.jpg",
+                                            taken=datetime(2022, 4, 5, 6, 7, 8))
+    lines = make_driver(fake).diagnose()
+    assert all(ok for ok, _c, _d in lines), lines
+    checks = [c for _ok, c, _d in lines]
+    assert "Compte connecté" in checks and "Grille de photos lue" in checks
+    assert any(c.startswith("Téléchargement") for c in checks)
+    assert dict((c, d) for _o, c, d in lines)["Compte connecté"] == EMAIL
+    assert fake.trash_calls == [] and not any(i.trashed for i in fake.items.values())
+
+
+def test_connection_test_explains_a_failure() -> None:
+    fake = FakeGooglePhotos(account=EMAIL, session_expires_after=0)
+    lines = make_driver(fake).diagnose()
+    assert lines[0][0] is False and "session" in lines[0][2].lower()
+    fake = FakeGooglePhotos(account=EMAIL, ui_changed=True)
+    fake.items["AF1QipTEST0002"] = FakeItem(b"x")
+    lines = make_driver(fake).diagnose()
+    assert not lines[-1][0] and "Visionneuse" in lines[-1][1]

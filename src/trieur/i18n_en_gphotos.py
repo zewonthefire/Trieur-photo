@@ -593,4 +593,34 @@ EN_GPHOTOS: dict[str, str] = {
         '{} — scrolling the Google Photos grid (web) — {} item(s) found',
     'défilement de la grille Google Photos (web)': 'scrolling the Google Photos grid (web)',
     '{} élément(s) repéré(s)': '{} item(s) found',
+    # connection test
+    'Tester la connexion': 'Test the connection',
+    'Test de connexion': 'Connection test',
+    'Test de connexion réussi pour {}': 'Connection test passed for {}',
+    'Test de connexion en échec pour {}': 'Connection test failed for {}',
+    "Vérifie, sans rien supprimer ni modifier, que l'application voit votre compte, lit la "
+    "grille de photos, reconnaît la visionneuse et sait télécharger un original.":
+        'Checks, without deleting or changing anything, that the application sees your '
+        'account, reads the photo grid, recognises the viewer and can download an original.',
+    'Vérifiez que le navigateur de connexion est ouvert, que vous y êtes connecté à ce compte '
+    'et que la page Google Photos est affichée, puis recommencez.':
+        'Check that the sign-in browser is open, that you are signed in to this account and '
+        'that the Google Photos page is shown, then try again.',
+    'Navigateur du compte': "Account's browser",
+    'Page Google Photos ouverte': 'Google Photos page open',
+    'Compte connecté': 'Signed-in account',
+    "Langue de l'interface reconnue": 'Interface language recognised',
+    'Grille de photos lue': 'Photo grid read',
+    'Dates des vignettes': 'Tile dates',
+    'certaines dates sont illisibles : ces éléments seront téléchargés pour vérification '
+    '(plus lent, mais sans risque)': 'some dates are unreadable: these items will be '
+                                     'downloaded for checking (slower, but safe)',
+    'Visionneuse reconnue (boutons Infos et Supprimer)': 'Viewer recognised (Info and Delete '
+                                                         'buttons)',
+    'Visionneuse reconnue': 'Viewer recognised',
+    'élément déjà dans la corbeille': 'item already in the trash',
+    "Téléchargement de l'original (effacé aussitôt)": 'Original download (deleted at once)',
+    'Bon compte': 'Right account',
+    '{} vignette(s), {} avec une date lisible': '{} tile(s), {} with a readable date',
+    'plusieurs adresses sur la page : {}': 'several addresses on the page: {}',
 }

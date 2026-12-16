@@ -105,6 +105,7 @@ class GPhotosSpace(QWidget):
         self.sources.changed.connect(self._sources_changed)
         self.sources.attest_requested.connect(self.gpe.attest_share)
         self.sources.login_requested.connect(self._open_login)
+        self.sources.test_requested.connect(self.test_connection)
         self.dashboard.analyze_requested.connect(self.start_analysis)
         self.dashboard.open_report_requested.connect(self._open_reports)
         self.dashboard.account_changed.connect(self._refresh_dashboard)
@@ -350,6 +351,24 @@ class GPhotosSpace(QWidget):
     def _review_item(self, item_id: int) -> None:
         self.review.show_item(item_id)
         self.tabs.setCurrentWidget(self.review)
+
+    def test_connection(self, email: str) -> None:
+        cfg = self.sources.config()
+
+        def done(lines: Any) -> None:
+            ok = all(passed for passed, _c, _d in lines)
+            text = "\n".join(f"{'✔' if passed else '✘'} {tr(check)} : {tr(detail)}"
+                             for passed, check, detail in lines)
+            for line in text.splitlines():
+                self.cleanup.add_log(f"{datetime.now():%H:%M:%S} {email} {line}")
+            self._finish(tr("Test de connexion réussi pour {}") .format(email) if ok
+                         else tr("Test de connexion en échec pour {}").format(email))
+            box = QMessageBox.information if ok else QMessageBox.warning
+            box(self, tr("Test de connexion"), f"{email}\n\n{text}" + ("" if ok else "\n\n" + tr(
+                "Vérifiez que le navigateur de connexion est ouvert, que vous y êtes connecté à "
+                "ce compte et que la page Google Photos est affichée, puis recommencez.")))
+
+        self._run("gp-test", lambda _t, _s: self.gpe.test_connection(cfg, email), done)
 
     def _open_login(self, email: str) -> None:
         try:

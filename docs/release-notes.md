@@ -1,3 +1,26 @@
+# Trieur Photo 1.3.2
+
+**Français**
+
+- Bouton **Tester la connexion** dans *Sources* : sans rien supprimer ni modifier, il
+  vérifie le navigateur du compte, la page Google Photos, le compte connecté, la langue de
+  l'interface, la lecture de la grille, la visionneuse et le téléchargement d'un original
+  (effacé aussitôt). Chaque point s'affiche ✔ ou ✘ avec le détail.
+- Correction de « bouton du compte introuvable » : la langue de Google Photos est
+  détectée sur la page (français ou anglais, quel que soit le réglage), le compte est
+  aussi reconnu sous d'autres libellés, et l'application attend que le menu du compte
+  soit affiché (jusqu'à 15 s).
+
+**English**
+
+- **Test the connection** button in *Sources*: without deleting or changing anything, it
+  checks the account's browser, the Google Photos page, the signed-in account, the
+  interface language, the grid, the viewer and the download of one original (deleted at
+  once). Each point shows ✔ or ✘ with details.
+- Fix for "account button not found": the Google Photos language is detected on the page
+  (French or English, whatever the setting), the account is also recognised under other
+  labels, and the application waits for the account menu to appear (up to 15 s).
+
 # Trieur Photo 1.3.1
 
 **Français**

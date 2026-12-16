@@ -153,6 +153,20 @@ class PlaywrightPage:
             return []
         return [(str(h), str(lbl)) for h, lbl in raw]
 
+    def labels_with_email(self) -> list[str]:
+        try:
+            raw = self._p.eval_on_selector_all(
+                '[aria-label*="@"]', "els => els.map(e => e.getAttribute('aria-label'))")
+        except Exception:  # noqa: BLE001 - page re-rendering
+            return []
+        return [str(x) for x in raw if x][:20]
+
+    def language(self) -> str:
+        try:
+            return str(self._p.evaluate("() => document.documentElement.lang || ''"))
+        except Exception:  # noqa: BLE001 - page re-rendering
+            return ""
+
     def scroll_grid(self) -> bool:
         try:
             return bool(self._p.evaluate(_SCROLL_JS))
@@ -205,6 +219,7 @@ class SessionDriver:
         self.open_item = d.open_item
         self.download_original = d.download_original
         self.list_library = d.list_library
+        self.diagnose = d.diagnose
         self.move_to_trash = d.move_to_trash
         self.is_in_trash = d.is_in_trash
         self.open_trash = d.open_trash
