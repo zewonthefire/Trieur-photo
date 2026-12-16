@@ -87,6 +87,24 @@ reste attend l'analyse suivante), `direct_interval_s` (1 s entre deux téléchar
 `direct_date_tolerance_s` (2 s). Le parcours de la grille prend environ une minute par
 millier d'éléments ; le téléchargement dépend de votre connexion.
 
+**Parcours rapide** (case du groupe *Vitesse*, cochée par défaut ; `direct_quick_crawl`) :
+quand un parcours complet du compte date de moins de 7 jours
+(`direct_full_crawl_days`), le défilement s'arrête dès que 300 éléments déjà connus se
+suivent (`direct_quick_known`, 50 au minimum). Le reste de la bibliothèque est repris de
+la base (lien et étiquette de la grille notés au parcours précédent). Un parcours rapide
+ne déclare jamais rien disparu : seul le parcours complet, refait automatiquement au
+moins une fois par semaine, voit les photos retirées de Google. La grille est triée par
+date de prise de vue : une photo ancienne ajoutée entre-temps (vieux dossier scanné, par
+exemple) n'est vue qu'au parcours complet suivant, et d'ici là elle est simplement
+gardée.
+
+Ce que la base retient d'une analyse à l'autre : pour les fichiers locaux, le chemin, la
+taille, les dates, le SHA-256 et les empreintes d'image (un fichier inchangé, même taille
+et même date de modification, n'est jamais relu) ; pour Google Photos, chaque élément de
+la grille (lien, étiquette, date, compte) et, pour chaque original déjà téléchargé, son
+SHA-256, son nom, sa taille et ses dimensions (jamais retéléchargé, même après une
+analyse interrompue) ; les exports Takeout déjà importés.
+
 L'analyse s'arrête pour ce compte (les autres continuent) si le navigateur n'est pas
 ouvert, si un autre compte y est connecté, si la session expire, si Google demande une
 vérification ou si l'interface ne correspond plus. Un parcours interrompu ne déclare

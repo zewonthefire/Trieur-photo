@@ -419,3 +419,50 @@ def test_several_tabs_download_in_parallel(direct_world) -> None:
     assert res.dry_runs[0].stats["eligible"] == 4
     res = g.analyze(cfg.copy(direct_workers=1), driver_factory=factory)
     assert len(opened) == 4
+
+
+def test_quick_crawl_stops_on_known_items_and_keeps_the_rest(direct_world,
+                                                            tmp_path: Path) -> None:
+    g, cfg, fake, keys = direct_world
+    cfg.direct_quick_known = 50
+    for i in range(80):  # an older part of the library, without local copies
+        fake.items[f"AF1QipOLD{i:04d}"] = FakeItem(b"old", taken=datetime(2015, 1, 1, 1, i % 60))
+    first = g.analyze(cfg, driver_factory=lambda _e: make_driver(fake))
+    assert first.direct[EMAIL].counters["full_crawl"] == 1
+    assert first.dry_runs[0].stats["eligible"] == 4
+    # a new photo appears at the top of the grid, with copies on both disks
+    data = synth.jpeg_bytes(900, date="2024:06:06 06:06:06")
+    for lib in ("lib1", "lib2"):
+        (tmp_path / lib / "IMG_NEW.jpg").write_bytes(data)
+    fake.items = {"AF1QipNEW0001": FakeItem(data, "IMG_NEW.jpg",
+                                            taken=datetime(2024, 6, 6, 6, 6, 6)),
+                  **fake.items}
+    scrolls = fake.grid_scrolls
+    res = g.analyze(cfg, driver_factory=lambda _e: make_driver(fake))
+    c = res.direct[EMAIL].counters
+    assert c["quick_crawl"] == 1 and c["grid_items"] < 86 and c["quick_known"] > 0
+    assert c["grid_items"] + c["quick_known"] == 87
+    assert c["downloaded"] == 1 and c.get("items_gone", 0) == 0
+    assert fake.grid_scrolls - scrolls < scrolls  # far less scrolling than the first time
+    assert res.dry_runs[0].stats["eligible"] == 5
+    # an item removed from Google is only seen as gone by the next full crawl
+    del fake.items[keys["cloud_only"]]
+    res = g.analyze(cfg, driver_factory=lambda _e: make_driver(fake))
+    assert res.direct[EMAIL].counters["quick_crawl"] == 1
+    assert g.gp.scalar("SELECT COUNT(*) FROM gp_cloud_item WHERE state='gone'") == 0
+    with g.gp.tx() as con:
+        con.execute("UPDATE gp_takeout_import SET finished='2000-01-01T00:00:00+00:00'")
+    res = g.analyze(cfg, driver_factory=lambda _e: make_driver(fake))
+    assert res.direct[EMAIL].counters["full_crawl"] == 1
+    assert g.gp.scalar("SELECT COUNT(*) FROM gp_cloud_item WHERE state='gone'") == 1
+
+
+def test_quick_crawl_can_be_turned_off(direct_world) -> None:
+    g, cfg, fake, _keys = direct_world
+    cfg.direct_quick_crawl = False
+    for i in range(80):
+        fake.items[f"AF1QipOFF{i:04d}"] = FakeItem(b"old", taken=datetime(2015, 1, 1, 1, i % 60))
+    g.analyze(cfg, driver_factory=lambda _e: make_driver(fake))
+    res = g.analyze(cfg, driver_factory=lambda _e: make_driver(fake))
+    assert res.direct[EMAIL].counters["full_crawl"] == 1
+    assert res.direct[EMAIL].counters["grid_items"] == 86

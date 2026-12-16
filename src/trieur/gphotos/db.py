@@ -15,7 +15,7 @@ from typing import Any
 
 from trieur.core.store import Store, now_iso
 
-GP_SCHEMA_VERSION = 1
+GP_SCHEMA_VERSION = 2
 
 _GP_MIGRATIONS: dict[int, str] = {
     1: """
@@ -251,6 +251,9 @@ _GP_MIGRATIONS: dict[int, str] = {
     BEGIN SELECT RAISE(ABORT, 'gp_attestation is append-only'); END;
     CREATE TRIGGER IF NOT EXISTS gp_attestation_no_delete BEFORE DELETE ON gp_attestation
     BEGIN SELECT RAISE(ABORT, 'gp_attestation is append-only'); END;
+    """,
+    2: """
+    ALTER TABLE gp_cloud_item ADD COLUMN grid_label TEXT NOT NULL DEFAULT '';
     """,
 }
 

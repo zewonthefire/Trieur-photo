@@ -9,6 +9,7 @@ from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import (
     QAbstractItemView,
     QButtonGroup,
+    QCheckBox,
     QComboBox,
     QDoubleSpinBox,
     QFileDialog,
@@ -222,6 +223,13 @@ class SourcesPage(QWidget):
         self.hdd_spin.setRange(1, 4)
         self.hdd_spin.setToolTip(tr("Un disque dur classique est plus rapide lu par un seul "
                                     "fil : n'augmentez qu'avec prudence."))
+        self.quick_check = QCheckBox(tr("Parcours rapide de la grille Google Photos"))
+        self.quick_check.setToolTip(tr("Arrête le défilement dès qu'une longue série de photos "
+                                       "déjà connues est atteinte, et reprend le reste depuis "
+                                       "la base. Un parcours complet est refait au moins une "
+                                       "fois par semaine : lui seul voit les photos retirées "
+                                       "de Google, et les photos anciennes ajoutées depuis."))
+        self.quick_check.toggled.connect(self._emit)
         for spin in (self.tabs_spin, self.ssd_spin, self.hdd_spin):
             spin.valueChanged.connect(self._emit)
         self.pause_spin.valueChanged.connect(self._emit)
@@ -229,6 +237,7 @@ class SourcesPage(QWidget):
         f5.addRow(tr("Pause entre deux téléchargements, par onglet"), self.pause_spin)
         f5.addRow(tr("Fils de lecture par disque SSD"), self.ssd_spin)
         f5.addRow(tr("Fils de lecture par disque dur"), self.hdd_spin)
+        f5.addRow(self.quick_check)
         lay.addWidget(g5)
         lay.addStretch(1)
         self.roots.cellChanged.connect(lambda *_: self._emit())
@@ -254,6 +263,7 @@ class SourcesPage(QWidget):
         self.copies.setValue(cfg.custom_copies)
         self.tabs_spin.setValue(cfg.direct_workers)
         self.pause_spin.setValue(cfg.direct_interval_s)
+        self.quick_check.setChecked(cfg.direct_quick_crawl)
         self.ssd_spin.setValue(cfg.hash_workers_ssd)
         self.hdd_spin.setValue(cfg.hash_workers_hdd)
         self.attested.setText(tr("Partages attestés : ") + (", ".join(cfg.attested_independent)
@@ -298,6 +308,7 @@ class SourcesPage(QWidget):
             min_date=self.min_date.text().strip(), max_date=self.max_date.text().strip(),
             backup_policy=policy, custom_copies=self.copies.value(),
             direct_workers=self.tabs_spin.value(), direct_interval_s=self.pause_spin.value(),
+            direct_quick_crawl=self.quick_check.isChecked(),
             hash_workers_ssd=self.ssd_spin.value(), hash_workers_hdd=self.hdd_spin.value())
 
     def _emit(self) -> None:

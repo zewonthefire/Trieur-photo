@@ -1,3 +1,21 @@
+# Trieur Photo 1.3.8
+
+**Français**
+
+- **Parcours rapide de Google Photos** : à la relance, le défilement de la grille s'arrête
+  dès qu'une longue série de photos déjà connues est atteinte, et le reste est repris de
+  la base. Un parcours complet est refait au moins une fois par semaine (lui seul voit les
+  photos retirées de Google). Case à cocher dans *Sources* > *Vitesse*, cochée par défaut.
+- Le guide liste ce que la base retient d'une analyse à l'autre.
+
+**English**
+
+- **Quick crawl of Google Photos**: on a new analysis, scrolling the grid stops once a
+  long run of already known photos is reached, and the rest is taken from the database. A
+  full crawl is still done at least once a week (only it sees photos removed from Google).
+  Checkbox in *Sources* > *Speed*, on by default.
+- The guide lists what the database keeps from one analysis to the next.
+
 # Trieur Photo 1.3.7
 
 **Français**

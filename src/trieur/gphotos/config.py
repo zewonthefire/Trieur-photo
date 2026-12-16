@@ -97,6 +97,9 @@ class GPhotosConfig:
     direct_max_downloads: int = 2000  # per analysis; the rest waits for the next one
     direct_date_tolerance_s: int = 2  # grid date vs local EXIF date
     direct_workers: int = 3  # browser tabs downloading originals at once (1 to 6)
+    direct_quick_crawl: bool = True  # stop scrolling the grid on a long run of known items
+    direct_quick_known: int = 300  # known tiles in a row that end a quick crawl
+    direct_full_crawl_days: int = 7  # a full crawl at least this often (it alone sees removals)
 
     def __post_init__(self) -> None:
         self.local_roots = [r if isinstance(r, LocalRoot) else LocalRoot(**r)
@@ -117,6 +120,9 @@ class GPhotosConfig:
         self.direct_max_downloads = max(1, int(self.direct_max_downloads))
         self.direct_date_tolerance_s = max(0, int(self.direct_date_tolerance_s))
         self.direct_workers = min(6, max(1, int(self.direct_workers)))
+        self.direct_quick_crawl = bool(self.direct_quick_crawl)
+        self.direct_quick_known = max(50, int(self.direct_quick_known))
+        self.direct_full_crawl_days = max(1, int(self.direct_full_crawl_days))
 
     # ------------------------------------------------------------------ derived
     def required_copies(self) -> int:

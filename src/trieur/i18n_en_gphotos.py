@@ -710,4 +710,16 @@ EN_GPHOTOS: dict[str, str] = {
     'Fils de lecture par disque dur': 'Reading threads per hard disk',
     'Onglet supplémentaire indisponible : {}': 'Extra tab unavailable: {}',
     "Téléchargement introuvable : {}": "Download not found: {}",
+    "Parcours rapide de la grille de {} : arrêt dès {} éléments déjà connus à la suite":
+        "Quick crawl of {}'s grid: stops after {} already known items in a row",
+    "Parcours rapide : {} élément(s) lus dans la grille, {} repris de la base pour {}":
+        "Quick crawl: {} item(s) read in the grid, {} taken from the database for {}",
+    "Parcours rapide de la grille Google Photos": "Quick crawl of the Google Photos grid",
+    "Arrête le défilement dès qu'une longue série de photos déjà connues est atteinte, et "
+    "reprend le reste depuis la base. Un parcours complet est refait au moins une fois par "
+    "semaine : lui seul voit les photos retirées de Google, et les photos anciennes ajoutées "
+    "depuis.":
+        "Stops scrolling once a long run of already known photos is reached, and takes the "
+        "rest from the database. A full crawl is still done at least once a week: only it "
+        "sees photos removed from Google, and old photos added since.",
 }

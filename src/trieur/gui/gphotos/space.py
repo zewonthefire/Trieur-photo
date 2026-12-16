@@ -285,7 +285,8 @@ class GPhotosSpace(QWidget):
                 c = d.counters
                 self.cleanup.add_log(tr("{} : {} élément(s) dans Google Photos, {} original(aux) "
                                         "téléchargé(s) et vérifié(s), {} déjà connu(s).")
-                                     .format(email, c.get("grid_items", 0),
+                                     .format(email, c.get("grid_items", 0)
+                                             + c.get("quick_known", 0),
                                              c.get("downloaded", 0),
                                              c.get("carried_files", 0)))
                 for m in d.messages:

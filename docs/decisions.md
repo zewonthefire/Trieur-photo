@@ -140,3 +140,8 @@ Les choix faits pendant le développement, avec leur raison.
     incomplet ne déclare rien disparu. Limite assumée : archives et dossier verrouillé
     invisibles dans la grille, version retouchée téléchargée au lieu de l'original
     (documenté dans le guide).
+35. **Parcours rapide (1.3.8).** La grille est parcourue en entier au plus tous les 7
+    jours ; entre-temps, le défilement s'arrête après 300 éléments déjà connus à la suite
+    et le reste est repris de la base (`gp_cloud_item.grid_label`, migration gp 2). Un
+    parcours rapide n'est pas complet : il ne déclare rien disparu. Le nettoyage reste
+    protégé par le contrôle 6 (original retéléchargé juste avant la corbeille).

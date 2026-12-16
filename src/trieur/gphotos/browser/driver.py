@@ -70,6 +70,7 @@ class GridEntry:
 class LibraryListing:
     entries: list[GridEntry]
     complete: bool  # True when the end of the grid was reached
+    stopped_early: bool = False  # quick crawl: stopped on a long run of known items
 
 
 # inspect(name, opener): opener() gives a fresh binary stream on the downloaded file.
@@ -98,8 +99,12 @@ class CloudDriver(Protocol):
         ...
 
     def list_library(self, should_stop: Callable[[], bool] | None = None,
-                     on_progress: Callable[[int], None] | None = None) -> LibraryListing:
-        """Scroll the library grid from top to bottom and collect every tile (read-only)."""
+                     on_progress: Callable[[int], None] | None = None,
+                     known: frozenset[str] = frozenset(),
+                     stop_after_known: int = 0) -> LibraryListing:
+        """Scroll the library grid from top to bottom and collect every tile (read-only).
+
+        With *stop_after_known*, stop once that many tiles in a row are in *known*."""
         ...
 
     def move_to_trash(self, url: str) -> None:
