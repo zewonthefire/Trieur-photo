@@ -2,7 +2,7 @@
 
 Builds a tiny synthetic collection in a temporary folder, then runs a preview, a
 copy, a move and an undo, and checks that no byte was lost. Returns 0 on success.
-It never touches the user's folders.
+It never touches the user's folders. A second part checks the Google Photos module offline.
 """
 
 from __future__ import annotations
@@ -13,6 +13,7 @@ import os
 import sys
 import tempfile
 import time
+from collections.abc import Callable
 from pathlib import Path
 
 TINY_JPEG = base64.b64decode(
@@ -95,7 +96,92 @@ def run_self_test(verbose: bool = True) -> int:
             return 1
         finally:
             engine.close()
+    if _gphotos_self_test(say) != 0:
+        return 1
     say("Auto-test réussi.")
+    return 0
+
+
+def _gphotos_self_test(say: Callable[[str], None]) -> int:
+    """Google Photos module: decoders, perceptual hashes, Takeout import, matching and a
+    dry run, all offline on generated files. Nothing reaches Google."""
+    import io
+    import json
+    import zipfile
+
+    with tempfile.TemporaryDirectory(prefix="trieur-selftest-gp-") as tmp:
+        root = Path(tmp)
+        old = os.environ.get("TRIEUR_DATA_DIR")
+        os.environ["TRIEUR_DATA_DIR"] = str(root / "appdata")
+        engine = None
+        try:
+            import pillow_heif  # noqa: F401 - bundled HEIF decoder
+            from PIL import Image
+
+            from trieur.core.api import Engine
+            from trieur.gphotos.api import GPhotosEngine
+            from trieur.gphotos.browser.playwright_driver import playwright_available
+            from trieur.gphotos.config import AccountConfig, GPhotosConfig, LocalRoot
+            from trieur.gphotos.devices import FakeResolver
+            from trieur.gphotos.eligibility import Evaluator
+            from trieur.gphotos.imaging import hash_image
+            from trieur.gphotos.meta import MetaReader
+            from trieur.gphotos.models import DeviceInfo, DeviceKind
+
+            datas = []
+            for i in range(2):
+                img = Image.new("RGB", (64, 48), (40 * i, 120, 200 - 60 * i))
+                img.putpixel((i, i), (255, 255, 255))
+                buf = io.BytesIO()
+                img.save(buf, "JPEG", quality=90)
+                datas.append(buf.getvalue())
+            if hash_image(io.BytesIO(datas[0])).phash is None:
+                say("ÉCHEC : empreinte perceptuelle")
+                return 1
+            z = root / "takeout" / "takeout-001.zip"
+            z.parent.mkdir()
+            with zipfile.ZipFile(z, "w") as zf:
+                for i, d in enumerate(datas):
+                    base = f"Takeout/Google Photos/Photos from 2021/IMG_{i}.jpg"
+                    zf.writestr(base, d)
+                    zf.writestr(base + ".supplemental-metadata.json", json.dumps({
+                        "title": f"IMG_{i}.jpg", "photoTakenTime": {"timestamp": "1620123072"},
+                        "url": f"https://photos.google.com/photo/AF1QipSELFTEST{i}"}))
+            disks = {}
+            for n, lib in enumerate(("lib1", "lib2")):
+                (root / lib).mkdir()
+                for i, d in enumerate(datas):
+                    (root / lib / f"IMG_{i}.jpg").write_bytes(d)
+                disks[str(root / lib)] = DeviceInfo(f"disk:SELF{n}", DeviceKind.DISK,
+                                                    verified=True, volume_serial=f"SELF{n}")
+            engine = Engine(root / "state")
+            gpe = GPhotosEngine(engine, resolver=FakeResolver(disks),
+                                reader_factory=lambda: MetaReader(use_exiftool=False),
+                                config_path=root / "gphotos.json")
+            gpe.evaluator = lambda cfg: Evaluator(  # type: ignore[method-assign]
+                gpe.gp, cfg, temp_dirs=[str(root / "takeout"), str(root / "appdata")])
+            cfg = GPhotosConfig(local_roots=[LocalRoot(str(root / "lib1")),
+                                             LocalRoot(str(root / "lib2"))],
+                                accounts=[AccountConfig("selftest@example.com",
+                                                        takeout_sources=[str(z)])])
+            res = gpe.analyze(cfg)
+            stats = res.dry_runs[0].stats if res.dry_runs else {}
+            say(f"Google Photos : {stats.get('items', 0)} élément(s), "
+                f"{stats.get('eligible', 0)} éligible(s) en simulation ; pilote navigateur "
+                f"{'présent' if playwright_available() else 'ABSENT'}")
+            if stats.get("eligible") != 2 or not playwright_available():
+                say("ÉCHEC : module Google Photos")
+                return 1
+        except Exception as exc:  # noqa: BLE001 - report any failure as exit code
+            say(f"ÉCHEC : Google Photos : {type(exc).__name__}: {exc}")
+            return 1
+        finally:
+            if engine is not None:
+                engine.close()
+            if old is None:
+                os.environ.pop("TRIEUR_DATA_DIR", None)
+            else:
+                os.environ["TRIEUR_DATA_DIR"] = old
     return 0
 
 
