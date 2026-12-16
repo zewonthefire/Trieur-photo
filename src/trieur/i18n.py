@@ -72,7 +72,7 @@ def _translate(text: str, depth: int = 0) -> str:
         m = pattern.match(text)
         if m:
             return _fill(en, [_translate(g, depth + 1) for g in m.groups()])
-    for sep in ("\n", "; "):
+    for sep in ("\n", "; ", " — "):
         if sep in text:
             return sep.join(_translate(p, depth + 1) for p in text.split(sep))
     return text

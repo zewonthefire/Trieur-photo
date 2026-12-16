@@ -82,3 +82,61 @@ Les choix faits pendant le développement, avec leur raison.
     affiché a sa traduction. Les noms de dossiers créés (`Unknown Date`, `_Duplicates`,
     noms de mois) ne dépendent pas de la langue de l'interface, pour qu'un changement de
     langue ne coupe pas une collection en deux.
+
+## Version 1.2.0 : nettoyage sûr Google Photos
+
+21. **Inventaire par Takeout, pas par API.** L'API Google Photos ne permet plus de lire ni
+    de supprimer la bibliothèque d'un utilisateur ; l'inventaire vient donc des exports
+    Takeout (ZIP lus sans extraction, JSON associés avec les règles de troncature à
+    46 caractères, compteurs et versions modifiées). Le lien `url` du JSON identifie
+    l'élément cloud.
+22. **Suppression par le navigateur installé.** Playwright s'attache (CDP, `127.0.0.1`)
+    à Edge ou Chrome lancé normalement sur un profil dédié par compte : l'utilisateur se
+    connecte lui-même, l'application ne voit jamais de mot de passe et ne contourne aucune
+    vérification. Aucun navigateur n'est téléchargé ni embarqué.
+23. **Seul le niveau 1 est automatisable.** `assert_automatable` refuse tout autre niveau
+    dans l'automate ; une approbation en revue d'un niveau 2 à 4 ne fait qu'ajouter
+    l'élément à la liste de suppression manuelle.
+24. **Preuve côté cloud.** Avant chaque mise à la corbeille, l'original est téléchargé
+    depuis Google Photos et son SHA-256 doit être celui de l'export ; les copies locales
+    sont rehachées sans cache. Une mise à la corbeille n'est jamais rejouée : après un
+    arrêt, l'état réel est d'abord constaté (corbeille ou non).
+25. **Approbation liée au contenu.** L'approbation d'une simulation porte l'empreinte de
+    la configuration et des imports, et une empreinte par élément (lien, fichiers,
+    hachages, copies locales). Tout changement exige une nouvelle simulation. Les éléments
+    déjà traités sortent du calcul, pour qu'une approbation survive à plusieurs campagnes.
+26. **Schéma à part.** Les tables `gp_` ont leur propre versionnement (`gp_schema`) et ne
+    modifient pas `PRAGMA user_version` du tri : une base 1.1.0 s'ouvre sans migration du
+    cœur. `gp_action` et `gp_attestation` sont en ajout seul (déclencheurs SQLite).
+27. **Disques physiques.** L'indépendance des copies se juge par disque physique (numéro de
+    série et bus via `IOCTL_STORAGE_QUERY_PROPERTY`), pas par lettre de lecteur. Un disque
+    virtuel ou sans numéro est « non vérifiable » ; un partage réseau ne compte comme
+    indépendant que sur attestation de l'utilisateur, tracée.
+28. **Empreintes perceptuelles maison.** pHash (DCT 32×32), dHash et aHash sont calculés
+    avec Pillow et numpy, sans dépendance supplémentaire, rotation EXIF appliquée.
+29. **Pas de lecteur vidéo intégré.** PySide6-Essentials n'inclut pas QtMultimedia ; la
+    revue affiche une image extraite par ffmpeg (facultatif) et ouvre les vidéos dans le
+    lecteur par défaut.
+30. **Plusieurs comptes en parallèle.** Un fil par compte, chacun avec son pilote, son
+    port (`9301`, `9302`…), son profil et ses rapports. Un arrêt sur un compte n'arrête pas
+    les autres ; pause et annulation s'appliquent à tous.
+31. **Ligne de commande en lecture seule.** `trieur gphotos` importe, analyse et simule ;
+    aucune commande ne met à la corbeille (un test le vérifie).
+32. **Pas d'essai sur un vrai compte (lot G12 non fait).** Tout le pilotage est testé sur
+    une fausse page Google Photos simulée (scénarios : session expirée, mauvais compte,
+    CAPTCHA, interface changée, plantage en cours de route). Les hypothèses à valider sur
+    un compte de test : présence du champ `url` dans les JSON Takeout, identité des
+    octets entre téléchargement web et Takeout, repères de l'interface.
+33. **Mode direct (1.3.0).** Un compte sans export Takeout est inventorié dans son propre
+    navigateur : défilement de la grille (liens et étiquettes accessibles, sans clic),
+    pré-sélection par date de prise de vue, puis téléchargement de l'original de chaque
+    candidat dans le dossier de transit gardé, hachage et effacement immédiat. Les
+    résultats sont écrits comme un import (archive virtuelle de type `direct`), donc la
+    comparaison, les 9 contrôles, la simulation et le nettoyage sont inchangés. Le contrôle
+    8 s'appuie sur une copie JSON de ce que Google Photos a montré (lien, date, fichiers).
+34. **La date ne décide jamais.** L'étiquette de la grille (FR/EN) est lue avec tolérance ;
+    une date illisible fait télécharger l'élément. Seule l'égalité SHA-256 rend un élément
+    éligible. Les éléments absents d'un parcours complet sortent des listes ; un parcours
+    incomplet ne déclare rien disparu. Limite assumée : archives et dossier verrouillé
+    invisibles dans la grille, version retouchée téléchargée au lieu de l'original
+    (documenté dans le guide).
