@@ -308,3 +308,16 @@ def test_connection_test_explains_a_failure() -> None:
     fake.items["AF1QipTEST0002"] = FakeItem(b"x")
     lines = make_driver(fake).diagnose()
     assert not lines[-1][0] and "Visionneuse" in lines[-1][1]
+
+
+def test_connection_test_prefers_a_photo_and_lists_buttons_on_failure() -> None:
+    fake = FakeGooglePhotos(account=EMAIL)
+    fake.items["AF1QipVID0001"] = FakeItem(b"v", "v.mp4", video=True,
+                                           taken=datetime(2026, 12, 15, 19, 34, 47))
+    fake.items["AF1QipPIC0001"] = FakeItem(b"p", "p.jpg", taken=datetime(2026, 12, 14, 9))
+    lines = make_driver(fake).diagnose()
+    viewer = next(d for _o, c, d in lines if c.startswith("Visionneuse"))
+    assert viewer.endswith("AF1QipPIC0001")
+    fake.ui_changed = True
+    lines = make_driver(fake).diagnose()
+    assert not lines[-1][0] and "Boutons vus sur la page" in lines[-1][2]

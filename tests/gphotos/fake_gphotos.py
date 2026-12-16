@@ -215,6 +215,9 @@ class SimPage:
     def labels_with_email(self) -> list[str]:
         return [n for _r, n in self._elements() if "@" in n]
 
+    def button_names(self) -> list[str]:
+        return [n for r, n in self._elements() if r == "button"]
+
     def language(self) -> str:
         return "" if self._state() != "ok" else self.f.lang
 

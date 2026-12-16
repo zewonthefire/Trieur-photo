@@ -161,6 +161,16 @@ class PlaywrightPage:
             return []
         return [str(x) for x in raw if x][:20]
 
+    def button_names(self) -> list[str]:
+        try:
+            raw = self._p.eval_on_selector_all(
+                'button, [role="button"]',
+                "els => els.filter(e => e.offsetParent !== null).map(e => "
+                "(e.getAttribute('aria-label') || e.innerText || '').trim()).filter(t => t)")
+        except Exception:  # noqa: BLE001 - page re-rendering
+            return []
+        return list(dict.fromkeys(str(x) for x in raw))
+
     def language(self) -> str:
         try:
             return str(self._p.evaluate("() => document.documentElement.lang || ''"))

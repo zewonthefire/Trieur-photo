@@ -1,3 +1,19 @@
+# Trieur Photo 1.3.3
+
+**Français**
+
+- Visionneuse Google Photos mieux reconnue : l'application attend jusqu'à 10 s que ses
+  boutons s'affichent et accepte plus de libellés. Le test de connexion essaie d'abord
+  une photo (une vidéo tout juste envoyée peut être encore en traitement chez Google),
+  jusqu'à trois éléments, et liste les boutons vus sur la page en cas d'échec.
+
+**English**
+
+- Better recognition of the Google Photos viewer: the application waits up to 10 s for
+  its buttons and accepts more labels. The connection test tries a photo first (a video
+  just uploaded may still be processing at Google), up to three items, and lists the
+  buttons seen on the page when it fails.
+
 # Trieur Photo 1.3.2
 
 **Français**

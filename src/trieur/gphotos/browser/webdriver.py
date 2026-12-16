@@ -37,6 +37,7 @@ Diagnosis = list[tuple[bool, str, str]]
 # The grid loads lazily: a scroll that brings nothing new is retried a few times.
 GRID_IDLE_ROUNDS = 4
 ACCOUNT_WAIT_ROUNDS = 30
+VIEWER_WAIT_ROUNDS = 20
 GRID_MAX_ROUNDS = 200_000
 
 
@@ -80,6 +81,10 @@ class Page(Protocol):
 
     def language(self) -> str:
         """Language of the page (``<html lang>``), "" when unknown."""
+        ...
+
+    def button_names(self) -> list[str]:
+        """Accessible names of the visible buttons (for the connection test report)."""
         ...
 
 
@@ -220,16 +225,27 @@ class GooglePhotosDriver:
                         "pour vérification (plus lent, mais sans risque)"))
         if not (open_one and tiles):
             return out
-        url = tiles[0][0]
-        try:
-            self.open_item(url)
-            out.append((True, "Visionneuse reconnue (boutons Infos et Supprimer)", url))
-        except AlreadyInTrash:
-            out.append((True, "Visionneuse reconnue", "élément déjà dans la corbeille"))
+        # a photo first: a video just uploaded may still be processing in Google Photos
+        order = sorted(tiles, key=lambda t: parse_label(t[1]).video is True)[:3]
+        url = ""
+        failures: list[str] = []
+        for cand, _label in order:
+            try:
+                self.open_item(cand)
+                url = cand
+                break
+            except AlreadyInTrash:
+                continue
+            except DriverStop as exc:
+                names = ", ".join(f"« {n[:40]} »" for n in self.page.button_names()[:40])
+                failures.append(f"{cand} : {exc} Boutons vus sur la page : {names or 'aucun'}")
+        if not url:
+            out.append((False, "Visionneuse reconnue (boutons Infos et Supprimer)",
+                        " | ".join(failures) or "aucun élément à ouvrir"))
             return out
-        except DriverStop as exc:
-            out.append((False, "Visionneuse reconnue (boutons Infos et Supprimer)", str(exc)))
-            return out
+        detail = url if not failures else f"{url} ({len(failures)} autre(s) élément(s) non " \
+                                          f"reconnu(s) : {' | '.join(failures)})"
+        out.append((True, "Visionneuse reconnue (boutons Infos et Supprimer)", detail))
         try:
             files = self.download_original(url)
             text = ", ".join(f"{f.name} ({f.size} octets, SHA-256 {f.sha256[:12]}…)"
@@ -256,12 +272,18 @@ class GooglePhotosDriver:
             raise DriverStop(StopKind.ITEM_UNIDENTIFIED, "élément introuvable")
         if item not in self.page.url:
             raise DriverStop(StopKind.ITEM_UNIDENTIFIED, "redirection vers un autre élément")
-        if self.page.count(self.sel.restore_button) > 0:
-            raise AlreadyInTrash(item)
+        # the viewer's buttons are drawn after the navigation: wait up to ~10 s for them
+        for _ in range(VIEWER_WAIT_ROUNDS):
+            if self.page.count(self.sel.restore_button) > 0:
+                raise AlreadyInTrash(item)
+            if self.page.count(self.sel.viewer_marker) >= 1 and \
+                    self.page.count(self.sel.trash_button) == 1:
+                return
+            self.page.wait(500)
+            self._guard()
         if self.page.count(self.sel.viewer_marker) < 1:
             raise DriverStop(StopKind.UI_CHANGED, "visionneuse non reconnue")
-        if self.page.count(self.sel.trash_button) != 1:
-            raise DriverStop(StopKind.UI_CHANGED, "bouton de mise en corbeille non reconnu")
+        raise DriverStop(StopKind.UI_CHANGED, "bouton de mise en corbeille non reconnu")
 
     # -------------------------------------------------------------- library grid
     def list_library(self, should_stop: Callable[[], bool] | None = None,

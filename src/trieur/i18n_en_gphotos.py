@@ -669,4 +669,9 @@ EN_GPHOTOS: dict[str, str] = {
     'Toutes les situations': 'All situations',
     'Situation': 'Situation',
     'Détail': 'Detail',
+    '{} Boutons vus sur la page : {}': '{} Buttons seen on the page: {}',
+    '{} : {} Boutons vus sur la page : {}': '{}: {} Buttons seen on the page: {}',
+    'aucun élément à ouvrir': 'no item to open',
+    '{} ({} autre(s) élément(s) non reconnu(s) : {})':
+        '{} ({} other item(s) not recognised: {})',
 }
