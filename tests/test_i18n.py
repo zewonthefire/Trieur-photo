@@ -18,11 +18,13 @@ FRENCH = re.compile(r"[éèêàùçôîûÉÀÈ]|\b(le|la|les|des|du|un|une|fich
 NOT_UI = {"Janvier", "Février", "Mars", "Avril", "Mai", "Juin", "Juillet", "Août", "Septembre",
           "Octobre", "Novembre", "Décembre", "en", "fr", "Français", "English",
           # status codes, file names, test-only and already bilingual texts
-          "done", "skipped", "dossiers-vides-{}.txt",
+          "done", "skipped", "dossiers-vides-{}.txt", "-modifié",
           "Fault injection is only available in test mode",
           "Langue de l'interface / Interface language",
           "La langue sera appliquée au prochain démarrage. Redémarrer maintenant ?"}
-SKIP_FILES = {"i18n_en.py", "i18n.py", "selftest.py", "cli.py", "__main__.py"}
+SKIP_FILES = {"i18n_en.py", "i18n_en_gphotos.py",
+              # Google's own interface labels, matched on the page, never shown
+              "selectors.py", "i18n.py", "selftest.py", "cli.py", "__main__.py"}
 
 
 def _template(node: ast.AST) -> str | None:

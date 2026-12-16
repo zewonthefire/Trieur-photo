@@ -17,6 +17,7 @@ from trieur.core.store import now_iso
 from trieur.gphotos.db import GPStore
 from trieur.gphotos.importer import current_exports_sql
 from trieur.gphotos.models import Check
+from trieur.i18n import tr as _t
 
 CHECK_LABELS = {
     1: "Copie binaire exacte en bibliothèque permanente",
@@ -38,6 +39,10 @@ COLUMNS = (
     "color", *[f"check_{i}" for i in range(1, 10)], "refusal_reasons", "decision",
     "approval", "deletion_result", "timestamps", "errors",
 )
+
+
+CSS = ("\nbody{font-family:Segoe UI,sans-serif;margin:2em}table{border-collapse:collapse}"
+       "td,th{border:1px solid #ccc;padding:3px 8px;text-align:left}.note{color:#555}")
 
 
 def account_dir_name(email: str) -> str:
@@ -96,7 +101,7 @@ def _rows(gp: GPStore, dryrun_id: int, run_id: int | None = None) -> list[dict[s
             "export_sha256": ",".join(shas.get(item_id, [])), "verified_sha256": verified,
             "export_size": r["export_bytes"], "eligible": int(r["eligible"]),
             "color": r["color"], **{f"check_{i}": by_check.get(i, "") for i in range(1, 10)},
-            "refusal_reasons": " ; ".join(reasons), "decision": r["decision"],
+            "refusal_reasons": "; ".join(reasons), "decision": r["decision"],
             "approval": "approuvé" if approved and r["eligible"] else "",
             "deletion_result": final,
             "timestamps": " ".join(f"{a['step']}:{a['state']}@{a['ts']}" for a in acts),
@@ -117,7 +122,7 @@ def _stats_html(stats: dict[str, Any]) -> str:
         "eligible_bytes": "Volume exporté éligible (octets)",
         "manual_review": "Revue manuelle", "excluded": "Exclus",
     }
-    rows = "".join(f"<tr><td>{html.escape(v)}</td><td>{html.escape(str(stats.get(k, 0)))}</td>"
+    rows = "".join(f"<tr><td>{html.escape(_t(v))}</td><td>{html.escape(str(stats.get(k, 0)))}</td>"
                    f"</tr>" for k, v in labels.items())
     return f"<table>{rows}</table>"
 
@@ -148,27 +153,27 @@ def write_dryrun_reports(gp: GPStore, dryrun_id: int, root: Path,
         summary["campaign_stats"] = campaign_stats(gp, run_id)
     with open(rdir / "elements.json", "w", encoding="utf-8") as fh:
         json.dump({"summary": summary, "items": rows}, fh, ensure_ascii=False, indent=1)
-    title = ("Rapport de campagne" if run_id is not None else "Rapport de simulation") + \
+    title = _t("Rapport de campagne" if run_id is not None else "Rapport de simulation") + \
         f" — {email}"
     body = [f"<h1>{html.escape(title)}</h1>",
-            f"<p>{html.escape(summary['generated'])} · simulation {dryrun_id}</p>",
-            "<h2>Synthèse</h2>", _stats_html(stats),
-            f"<p class=note>{html.escape(summary['quota_note'])}</p>"]
+            f"<p>{html.escape(summary['generated'])} · {html.escape(_t('Simulation'))} "
+            f"{dryrun_id}</p>",
+            f"<h2>{html.escape(_t('Synthèse'))}</h2>", _stats_html(stats),
+            f"<p class=note>{html.escape(_t(summary['quota_note']))}</p>"]
     if run_id is not None:
         cs = summary["campaign_stats"]
-        body.append("<h2>Campagne</h2><table>" + "".join(
-            f"<tr><td>{html.escape(k)}</td><td>{v}</td></tr>" for k, v in cs.items())
+        body.append(f"<h2>{html.escape(_t('Campagne'))}</h2><table>" + "".join(
+            f"<tr><td>{html.escape(_t(k))}</td><td>{v}</td></tr>" for k, v in cs.items())
             + "</table>")
     refused = [r for r in rows if not r["eligible"]][:2000]
-    body.append("<h2>Éléments non éligibles (2 000 premiers)</h2><table><tr><th>Élément</th>"
-                "<th>Couleur</th><th>Motifs</th></tr>" + "".join(
+    head = "".join(f"<th>{html.escape(_t(h))}</th>" for h in ("Élément", "Couleur", "Motifs"))
+    body.append(f"<h2>{html.escape(_t('Éléments non éligibles (2 000 premiers)'))}</h2>"
+                f"<table><tr>{head}</tr>" + "".join(
                     f"<tr><td>{html.escape(str(r['title']))}</td><td>{r['color']}</td>"
-                    f"<td>{html.escape(r['refusal_reasons'])}</td></tr>" for r in refused)
+                    f"<td>{html.escape(_t(r['refusal_reasons']))}</td></tr>" for r in refused)
                 + "</table>")
     page = ("<!doctype html><meta charset=utf-8><title>" + html.escape(title) + "</title>"
-            "<style>body{font-family:Segoe UI,sans-serif;margin:2em}table{border-collapse:"
-            "collapse}td,th{border:1px solid #ccc;padding:3px 8px;text-align:left}"
-            ".note{color:#555}</style>" + "".join(body))
+            "<style>" + CSS + "</style>" + "".join(body))
     (rdir / "rapport.html").write_text(page, encoding="utf-8")
     return rdir
 
@@ -209,6 +214,20 @@ def export_audit(gp: GPStore, path: Path) -> int:
             w.writerow([r["action_id"], r["run_id"], r["item_id"], r["email"], r["url"],
                         r["step"], r["state"], r["ts"], r["local_sha"], r["export_sha"],
                         r["cloud_sha"], r["error"], r["evidence_json"]])
+    return len(rows)
+
+
+def export_results(rows: list[dict[str, Any]], emails: dict[int, str], path: Path) -> int:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with open(path, "w", encoding="utf-8-sig", newline="") as fh:
+        w = csv.writer(fh, delimiter=";")
+        w.writerow(["item_id", "account", "title", "url", "level", "color", "eligible",
+                    "local_paths", "export_bytes", "refusals"])
+        for r in rows:
+            refusals = "; ".join(f"{c}: {why}" for c, res, why in r["results"] if res != "pass")
+            w.writerow([r["item_id"], emails.get(int(r["account_id"]), ""), r["title"],
+                        r["url"], r["level"], r["color"], r["eligible"], r["local_paths"] or "",
+                        r["export_bytes"], refusals])
     return len(rows)
 
 

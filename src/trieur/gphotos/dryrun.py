@@ -193,7 +193,7 @@ def approve(gp: GPStore, dryrun_id: int, *, typed: str, account_confirmed: str,
     if not trash_semantics_ack:
         problems.append("l'avertissement sur la corbeille n'est pas accepté")
     if problems:
-        raise ApprovalError("Approbation refusée : " + " ; ".join(problems) + ".")
+        raise ApprovalError(f"Approbation refusée : {'; '.join(problems)}.")
     with gp.tx() as c:
         c.execute("UPDATE gp_dryrun SET approved_at=?, approval_json=? WHERE dryrun_id=?",
                   (now_iso(), json.dumps({"typed": typed, "account": email, "count": count,

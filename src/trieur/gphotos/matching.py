@@ -558,7 +558,7 @@ def _video_detail(exp: Any, loc: Any) -> str:
         diffs.append("codec")
     if exp["fps"] and loc["fps"] and abs(exp["fps"] - loc["fps"]) > 0.01:
         diffs.append("cadence")
-    return " ; encodage différent : " + ", ".join(diffs) if diffs else " ; encodage différent"
+    return f"; encodage différent : {', '.join(diffs)}" if diffs else "; encodage différent"
 
 
 def _video_similarity(gp: GPStore, sources: SourceCache, exp: Any, loc: Any, ffmpeg: str,

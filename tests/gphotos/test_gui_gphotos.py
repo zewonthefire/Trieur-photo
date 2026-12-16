@@ -1,0 +1,150 @@
+"""GUI of the Google Photos workspace (pytest-qt, offscreen, fake Google Photos only)."""
+
+from __future__ import annotations
+
+import os
+from pathlib import Path
+
+import pytest
+
+pytest.importorskip("PySide6")
+os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+
+from PySide6.QtWidgets import QMessageBox
+
+from tests.gphotos import synth
+from tests.gphotos.fake_gphotos import FakeGooglePhotos, FakeItem, item_key, make_driver
+from tests.gphotos.test_api_multi import _fix_temp, world  # noqa: F401 - fixture
+from tests.test_executor import no_exiftool
+from trieur.core.api import Engine
+from trieur.core.config import Config
+from trieur.gphotos.api import expected_phrase
+from trieur.gui.gphotos.cleanup import ApprovalDialog
+from trieur.gui.gphotos.space import GPhotosSpace
+from trieur.gui.main_window import MainWindow
+
+pytestmark = pytest.mark.gui
+
+
+@pytest.fixture
+def space(qtbot, world, tmp_path: Path, monkeypatch):  # type: ignore[no-untyped-def]  # noqa: F811
+    g, cfg, acc = world
+    _fix_temp(g, tmp_path)
+    g.save_config(cfg)
+    monkeypatch.setattr(QMessageBox, "question",
+                        lambda *a, **k: QMessageBox.StandardButton.Yes)
+    monkeypatch.setattr(QMessageBox, "information", lambda *a, **k: None)
+    monkeypatch.setattr(QMessageBox, "warning", lambda *a, **k: None)
+    sort_cfg = Config(sources=[], destination=str(tmp_path / "sorted"))
+    s = GPhotosSpace(g.engine, lambda: sort_cfg, gpe=g)
+    qtbot.addWidget(s)
+    s.show()
+    yield s, g, acc
+    s.runner.cancel()
+    s.runner.wait()
+
+
+def idle(qtbot, s: GPhotosSpace) -> None:  # type: ignore[no-untyped-def]
+    qtbot.waitUntil(lambda: not s.runner.busy, timeout=60000)
+
+
+def test_workspace_selector_in_main_window(qtbot, tmp_path: Path) -> None:  # type: ignore[no-untyped-def]
+    eng = Engine(tmp_path / "state", pool_factory=no_exiftool)  # type: ignore[arg-type]
+    w = MainWindow(eng, tmp_path / "cfg" / "config.json", ask_unfinished=False)
+    qtbot.addWidget(w)
+    assert w.stack.currentWidget() is w.sort_space
+    w.space_combo.setCurrentIndex(w.space_combo.findData("gphotos"))
+    assert w.gphotos_space is not None and w.stack.currentWidget() is w.gphotos_space
+    assert w.gphotos_space.tabs.count() == 5
+    w.space_combo.setCurrentIndex(0)
+    assert w.stack.currentWidget() is w.sort_space
+    w.close()
+    eng.close()
+
+
+def test_analysis_results_and_dashboard(qtbot, space) -> None:  # type: ignore[no-untyped-def]
+    s, _g, _acc = space
+    assert s.cleanup.table.rowCount() == 2
+    s.dashboard.analyze_btn.click()
+    idle(qtbot, s)
+    assert s.dashboard.tiles["eligible"].text() == "4"
+    assert s.results.model.total == 6
+    s.results.colors["green"].setChecked(True)
+    assert s.results.model.total == 4
+    s.results.table.selectRow(0)
+    assert s.results.detail.text()
+    # open in review: side by side with a local candidate
+    item_id = int(s.results.model.row(0)["item_id"])  # type: ignore[index]
+    s.results.review_requested.emit(item_id)
+    assert s.tabs.currentWidget() is s.review
+    assert s.review.candidate.count() >= 1
+    assert s.review.diff.rowCount() > 5
+    s.review.zoom.setValue(50)
+
+
+def test_approval_dialog_and_parallel_cleanup(qtbot, space, monkeypatch) -> None:  # type: ignore[no-untyped-def]
+    s, g, acc = space
+    s.dashboard.analyze_btn.click()
+    idle(qtbot, s)
+    s.cleanup.refresh()
+    fakes = {}
+    for email, (_z, datas) in acc.items():
+        f = FakeGooglePhotos(account=email)
+        k = 0 if email.startswith("anne") else 1
+        for i, d in enumerate(datas):
+            f.items[item_key(synth.url(100 * (k + 1) + i))] = FakeItem(d, f"{i}.jpg")
+        fakes[email] = f
+    for row in range(2):
+        info = s.cleanup.rows[row]
+        # report not opened: refused even with everything else correct
+        dlg = ApprovalDialog(s, g, info["dryrun_id"], info["email"], report_opened=False)
+        dlg.phrase.setText(expected_phrase(2))
+        dlg.account.setText(info["email"])
+        dlg.sync_ack.setChecked(True)
+        dlg.trash_ack.setChecked(True)
+        dlg._approve()
+        assert "rapport" in dlg.error.text()
+        dlg = ApprovalDialog(s, g, info["dryrun_id"], info["email"], report_opened=True)
+        dlg.phrase.setText("METTRE 3 ÉLÉMENTS À LA CORBEILLE")
+        dlg.account.setText(info["email"])
+        dlg.sync_ack.setChecked(True)
+        dlg.trash_ack.setChecked(True)
+        dlg._approve()
+        assert "phrase" in dlg.error.text()
+        dlg.phrase.setText(expected_phrase(2))
+        dlg._approve()
+        assert dlg.result() == 1
+        g.confirm_pilot(info["account_id"])
+    s.cleanup.refresh()
+    assert all(r.get("approved") for r in s.cleanup.rows)
+    monkeypatch.setattr(g, "playwright_driver_factory",
+                        lambda cfg: (lambda email: make_driver(fakes[email])))
+    s.cleanup.start_btn.click()
+    idle(qtbot, s)
+    for f in fakes.values():
+        assert sum(it.trashed for it in f.items.values()) == 2
+    logs = [s.cleanup.log.item(i).text() for i in range(s.cleanup.log.count())]
+    assert any("2 à la corbeille" in t for t in logs), logs
+    assert s.cleanup.manual.count() == 0
+
+
+def test_english_space(qtbot, space, monkeypatch) -> None:  # type: ignore[no-untyped-def]
+    from trieur import i18n
+
+    _s, g, _acc = space
+    i18n.set_language("en")
+    try:
+        other = GPhotosSpace(g.engine, Config, gpe=g)
+        qtbot.addWidget(other)
+        assert other.tabs.tabText(4) == "5. Cleanup"
+    finally:
+        i18n.set_language("fr")
+
+
+def test_results_export_csv(qtbot, space, tmp_path: Path) -> None:  # type: ignore[no-untyped-def]
+    s, g, _acc = space
+    s.dashboard.analyze_btn.click()
+    idle(qtbot, s)
+    n = g.export_results(s.results.current_query(), tmp_path / "out" / "r.csv")
+    text = (tmp_path / "out" / "r.csv").read_text(encoding="utf-8-sig")
+    assert n == 6 and text.count("\n") == 7 and "anne@example.com" in text

@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from trieur.i18n_en_gphotos import EN_GPHOTOS
+
 EN: dict[str, str] = {
     'Seul un aperçu terminé peut être modifié': 'Only a completed preview can be edited',
     "Le mode Dry Run n'exécute rien": 'Dry Run mode executes nothing',
@@ -419,3 +421,4 @@ EN: dict[str, str] = {
     'Espace requis': 'Space needed',
     'Aperçu inconnu': 'Unknown preview',
 }
+EN.update(EN_GPHOTOS)

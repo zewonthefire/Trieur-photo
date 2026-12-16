@@ -44,6 +44,7 @@ from trieur.gphotos.config import GPhotosConfig, validate
 from trieur.gphotos.db import GPStore
 from trieur.gphotos.devices import DeviceResolver, default_resolver
 from trieur.gphotos.dryrun import (
+    ApprovalError,
     DryRunResult,
     approval_is_current,
     approve,
@@ -58,9 +59,14 @@ from trieur.gphotos.matching import MatchResult, MetaReaderFactory, run_matching
 from trieur.gphotos.meta import MetaReader
 from trieur.gphotos.models import Color, Decision, MatchLevel
 from trieur.gphotos.recovery import RecoveryResult, recover_missing
-from trieur.gphotos.reports import account_dir_name, export_audit, write_dryrun_reports
+from trieur.gphotos.reports import (
+    account_dir_name,
+    export_audit,
+    export_results,
+    write_dryrun_reports,
+)
 
-__all__ = ["AnalysisResult", "GPhotosEngine", "ResultQuery", "expected_phrase"]
+__all__ = ["AnalysisResult", "ApprovalError", "GPhotosEngine", "ResultQuery", "expected_phrase"]
 
 DriverFactoryFor = Callable[[str], CloudDriver]
 
@@ -286,6 +292,60 @@ class GPhotosEngine:
         finally:
             src.close()
 
+    def local_thumbnail(self, path: str, sha256: str = "") -> bytes | None:
+        from trieur.gphotos.thumbs import local_thumbnail
+
+        return local_thumbnail(path, sha256)
+
+    def export_thumbnail(self, export_id: int) -> bytes | None:
+        import io
+
+        from trieur.gphotos.thumbs import thumbnail
+
+        r = self.gp.one("SELECT sha256, ext, size FROM gp_export_file WHERE export_id=?",
+                        (export_id,))
+        if r is None:
+            return None
+        if r["ext"] and r["ext"].lower() in (".mp4", ".mov", ".m4v", ".avi", ".mkv", ".3gp"):
+            return None
+        data = self.read_export_bytes(export_id)
+        return thumbnail(r["sha256"] or f"export-{export_id}", io.BytesIO(data), r["ext"])
+
+    def export_thumbnail_large(self, export_id: int) -> bytes | None:
+        import io
+
+        from trieur.gphotos.thumbs import thumbnail
+
+        r = self.gp.one("SELECT sha256, ext FROM gp_export_file WHERE export_id=?",
+                        (export_id,))
+        if r is None:
+            return None
+        return thumbnail(r["sha256"] or f"export-{export_id}",
+                         io.BytesIO(self.read_export_bytes(export_id)), r["ext"], size=1600)
+
+    def local_preview(self, path: str) -> bytes | None:
+        from trieur.gphotos.thumbs import local_thumbnail
+
+        return local_thumbnail(path, "", size=1600)
+
+    def export_viewing_copy(self, export_id: int) -> str:
+        """A real file for an exported media (staged copy for a ZIP entry), to open or play."""
+        from trieur.gphotos.takeout import TakeoutSource
+
+        r = self.gp.one("SELECT e.inner_path, e.name, a.path FROM gp_export_file e JOIN "
+                        "gp_archive a ON a.archive_id=e.archive_id WHERE e.export_id=?",
+                        (export_id,))
+        if r is None:
+            return ""
+        src = TakeoutSource(r[2])
+        try:
+            local = src.local_path(r[0])
+            if local is not None:
+                return local
+            return str(staging.extract(src, r[0], staging.new_dir(), r[1]))
+        finally:
+            src.close()
+
     def set_decision(self, item_ids: Sequence[int], decision: Decision) -> None:
         """Manual review decision. Approving a level 2-4 item only adds it to the MANUAL list."""
         with self.gp.tx() as c:
@@ -425,6 +485,29 @@ class GPhotosEngine:
 
         launch_for_login(cfg.browser_channel, account_dir_name(email),
                          self.browser_port(cfg, email))
+
+    def export_results(self, q: ResultQuery, path: Path) -> int:
+        """Current view of the results table as CSV (';', UTF-8 with BOM, opens in Excel)."""
+        rows = self.results(q, 0, 10_000_000)
+        emails = {int(r["account_id"]): "" for r in rows}
+        for acc in emails:
+            emails[acc] = self.gp.account_email(acc)
+        return export_results(rows, emails, path)
+
+    def attest_share(self, device_id: str) -> None:
+        self.gp.attest("independent_share", device_id,
+                       "partage réseau attesté indépendant par l'utilisateur")
+
+    def account_id(self, email: str, label: str = "") -> int:
+        return self.gp.ensure_account(email, label)
+
+    def trashed_count(self, account_id: int) -> int:
+        return int(self.gp.scalar("SELECT COUNT(*) FROM gp_cloud_item WHERE account_id=? AND "
+                                  "state IN ('trashed','manual_done')", (account_id,)) or 0)
+
+    def dry_run_report_dir(self, dryrun_id: int) -> str:
+        r = self.gp.one("SELECT report_dir FROM gp_dryrun WHERE dryrun_id=?", (dryrun_id,))
+        return str(r[0]) if r and r[0] else ""
 
     def dry_run_stats(self, dryrun_id: int) -> dict[str, Any]:
         return stats_of(self.gp, dryrun_id)

@@ -116,3 +116,22 @@ forbidden_modules = [
     "trieur.core.preview",
 ]
 allow_indirect_imports = true
+
+[[tool.importlinter.contracts]]
+name = "the Google Photos engine never imports Qt, the GUI or fsops"
+type = "forbidden"
+source_modules = ["trieur.gphotos"]
+forbidden_modules = ["PySide6", "trieur.gui", "trieur.cli", "trieur.core.fsops"]
+allow_indirect_imports = true
+
+[[tool.importlinter.contracts]]
+name = "the Google Photos screens only use the module's public API"
+type = "forbidden"
+source_modules = ["trieur.gui.gphotos"]
+forbidden_modules = [
+    "trieur.gphotos.db", "trieur.gphotos.importer", "trieur.gphotos.indexer",
+    "trieur.gphotos.matching", "trieur.gphotos.eligibility", "trieur.gphotos.dryrun",
+    "trieur.gphotos.cleanup", "trieur.gphotos.browser", "trieur.gphotos.devices",
+    "trieur.gphotos.recovery", "trieur.gphotos.staging", "trieur.gphotos.takeout",
+]
+allow_indirect_imports = true

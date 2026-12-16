@@ -19,6 +19,7 @@ from PySide6.QtWidgets import (
     QProgressBar,
     QPushButton,
     QRadioButton,
+    QStackedWidget,
     QTabWidget,
     QVBoxLayout,
     QWidget,
@@ -65,7 +66,25 @@ class MainWindow(QMainWindow):
 
         central = QWidget()
         self.setCentralWidget(central)
-        lay = QVBoxLayout(central)
+        outer = QVBoxLayout(central)
+
+        # Workspace selector: photo sorting, or Google Photos safe cleanup.
+        head = QHBoxLayout()
+        head.addWidget(QLabel(f"<b>{tr('Espace :')}</b>"))
+        self.space_combo = QComboBox()
+        self.space_combo.addItem(tr("Tri des photos"), "sort")
+        self.space_combo.addItem(tr("Nettoyage Google Photos"), "gphotos")
+        self.space_combo.currentIndexChanged.connect(self._change_space)
+        head.addWidget(self.space_combo)
+        head.addStretch(1)
+        outer.addLayout(head)
+        self.stack = QStackedWidget()
+        outer.addWidget(self.stack, 1)
+        self.sort_space = QWidget()
+        lay = QVBoxLayout(self.sort_space)
+        lay.setContentsMargins(0, 0, 0, 0)
+        self.stack.addWidget(self.sort_space)
+        self.gphotos_space: Any = None
 
         # Mode selector, always visible, always Dry Run at start-up.
         top = QHBoxLayout()
@@ -90,8 +109,8 @@ class MainWindow(QMainWindow):
         self.lang_combo.setCurrentIndex(max(0, self.lang_combo.findData(i18n.language())))
         self.lang_combo.setToolTip("Langue de l'interface / Interface language")
         self.lang_combo.currentIndexChanged.connect(self._change_language)
-        top.addWidget(QLabel("🌐"))
-        top.addWidget(self.lang_combo)
+        head.addWidget(QLabel("🌐"))
+        head.addWidget(self.lang_combo)
         lay.addLayout(top)
 
         self.tabs = QTabWidget()
@@ -216,7 +235,7 @@ class MainWindow(QMainWindow):
     # ------------------------------------------------------------------ task plumbing
     def _run(self, name: str, fn: Callable[[Any, Any], Any],
              on_ok: Callable[[Any], None], show_strip: bool = True) -> Task | None:
-        if self.runner.busy:
+        if self._busy():
             QMessageBox.information(self, APP_NAME, tr("Une opération est déjà en cours."))
             return None
         task = Task(fn, name)
@@ -466,7 +485,7 @@ class MainWindow(QMainWindow):
         msg = ("La langue sera appliquée au prochain démarrage. Redémarrer maintenant ?"
                if lang == "fr" else
                "The language will apply at the next start. Restart now?")
-        if self.runner.busy:
+        if self._busy():
             QMessageBox.information(self, APP_NAME, msg.split(". ", maxsplit=1)[0] + ".")
             return
         answer = QMessageBox.question(self, APP_NAME, msg)
@@ -527,8 +546,24 @@ class MainWindow(QMainWindow):
         self.history_page.refresh()
 
     # ------------------------------------------------------------------ closing
+    def _change_space(self) -> None:
+        if self.space_combo.currentData() == "gphotos":
+            if self.gphotos_space is None:
+                from trieur.gui.gphotos.space import GPhotosSpace
+
+                self.gphotos_space = GPhotosSpace(self.engine, self.config,
+                                                  other_busy=lambda: self.runner.busy)
+                self.stack.addWidget(self.gphotos_space)
+            self.stack.setCurrentWidget(self.gphotos_space)
+        else:
+            self.stack.setCurrentWidget(self.sort_space)
+
+    def _busy(self) -> bool:
+        gp = self.gphotos_space
+        return self.runner.busy or (gp is not None and gp.runner.busy)
+
     def closeEvent(self, event: QCloseEvent) -> None:
-        if self.runner.busy:
+        if self._busy():
             answer = QMessageBox.question(
                 self, APP_NAME, tr("Une opération est en cours. L'arrêter proprement et "
                                    "quitter ?\nLe fichier en cours est terminé ou abandonné "
@@ -536,8 +571,12 @@ class MainWindow(QMainWindow):
             if answer != QMessageBox.StandardButton.Yes:
                 event.ignore()
                 return
-            self.runner.cancel()
-            self.runner.wait(120000)
+            for runner in (self.runner, getattr(self.gphotos_space, "runner", None)):
+                if runner is not None and runner.busy:
+                    runner.cancel()
+                    runner.wait(120000)
+        if self.gphotos_space is not None:
+            self.gphotos_space.flush()
         with contextlib.suppress(OSError):
             self.config().save(self.config_path)
         event.accept()

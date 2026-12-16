@@ -269,8 +269,8 @@ class Evaluator:
             add(CheckOutcome(Check.EXACT_COPY, CheckResult.FAIL, "aucun fichier exporté"))
         elif missing:
             add(CheckOutcome(Check.EXACT_COPY, CheckResult.FAIL,
-                             "pas de copie exacte en bibliothèque permanente : "
-                             + ", ".join(missing[:5])))
+                             f"pas de copie exacte en bibliothèque permanente : "
+                             f"{', '.join(missing[:5])}"))
         else:
             add(CheckOutcome(Check.EXACT_COPY, CheckResult.PASS))
         # 2. accessible, 4. not temporary, 9. backup policy
@@ -312,8 +312,8 @@ class Evaluator:
             for c in f.copies)]
         if only_temp:
             add(CheckOutcome(Check.NOT_TEMPORARY, CheckResult.FAIL,
-                             "copies seulement dans des dossiers temporaires : "
-                             + ", ".join(only_temp[:5])))
+                             f"copies seulement dans des dossiers temporaires : "
+                             f"{', '.join(only_temp[:5])}"))
         else:
             add(CheckOutcome(Check.NOT_TEMPORARY, CheckResult.PASS,
                              "; ".join(temp_fail[:3]) if temp_fail else ""))
@@ -329,7 +329,7 @@ class Evaluator:
         # 7. no ambiguity
         amb = [f"{f.name} : {f.assoc}" for f in files if f.assoc != AssocState.OK]
         if item.flags & {"ambiguous", "meta_divergent", "unconfirmed", "invalid_json"}:
-            amb.append("signalements : " + ", ".join(sorted(item.flags)))
+            amb.append(f"signalements : {', '.join(sorted(item.flags))}")
         roles = {f.role for f in files}
         if FileRole.EDITED in roles and FileRole.ORIGINAL not in roles:
             amb.append("version modifiée sans son original dans l'export")

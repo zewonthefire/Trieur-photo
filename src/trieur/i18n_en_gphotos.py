@@ -1,0 +1,516 @@
+"""English catalogue of the Google Photos cleanup module (merged into ``EN``)."""
+
+from __future__ import annotations
+
+EN_GPHOTOS: dict[str, str] = {
+    # ---------------------------------------------------------------- engine messages
+    'Import refusé pour {} : {}': 'Import refused for {}: {}',
+    '{} élément(s) en suivi manuel après une interruption':
+        '{} item(s) need a manual follow-up after an interruption',
+    "partage réseau attesté indépendant par l'utilisateur":
+        'network share attested independent by the user',
+    "L'interface de Google Photos a changé : arrêt immédiat.":
+        'The Google Photos interface has changed: stopping now.',
+    'La session Google a expiré : reconnectez-vous à la main.':
+        'The Google session has expired: sign in again yourself.',
+    "Le compte Google actif n'est pas celui de la campagne.":
+        'The active Google account is not the campaign account.',
+    'Une boîte de dialogue imprévue est apparue : arrêt immédiat.':
+        'An unexpected dialog appeared: stopping now.',
+    "L'élément cloud n'a pas pu être identifié de façon fiable.":
+        'The cloud item could not be identified reliably.',
+    "Google demande une vérification de sécurité : la main revient à l'utilisateur.":
+        'Google asks for a security check: control goes back to the user.',
+    "Le téléchargement de l'original a échoué.": 'Downloading the original failed.',
+    'Une copie locale est manquante ou a changé.': 'A local copy is missing or has changed.',
+    "La vérification indépendante de l'élément cloud a échoué.":
+        'The independent check of the cloud item failed.',
+    "La mise en corbeille n'a pas pu être confirmée.": 'Moving to trash could not be confirmed.',
+    'Le pilotage du navigateur est indisponible.': 'Browser control is unavailable.',
+    "Playwright n'est pas installé": 'Playwright is not installed',
+    "navigateur non démarré : ouvrez-le et connectez-vous d'abord":
+        'browser not started: open it and sign in first',
+    'aucune fenêtre de navigateur': 'no browser window',
+    'Edge ou Chrome introuvable sur ce poste': 'Edge or Chrome not found on this computer',
+    'repère manquant : bouton du compte Google': 'missing landmark: Google account button',
+    'lien sans identifiant': 'link without an identifier',
+    'élément introuvable': 'item not found',
+    'redirection vers un autre élément': 'redirected to another item',
+    'bouton de mise en corbeille non reconnu': 'trash button not recognised',
+    "l'élément n'est plus affiché": 'the item is no longer displayed',
+    'boîte de confirmation absente': 'confirmation dialog missing',
+    'bouton de confirmation non reconnu': 'confirmation button not recognised',
+    'bouton du compte introuvable': 'account button not found',
+    'adresse du compte illisible': 'account address unreadable',
+    'corbeille vérifiée': 'trash verified',
+    'Plafond quotidien atteint : la suite attendra demain.':
+        'Daily cap reached: the rest will wait until tomorrow.',
+    'Aucun élément à traiter.': 'Nothing to process.',
+    'Lot de {} terminé': 'Batch of {} done',
+    'Lot pilote terminé : vérifiez la corbeille Google Photos avant de continuer.':
+        'Pilot batch done: check the Google Photos trash before going on.',
+    'Campagne terminée.': 'Campaign finished.',
+    'Campagne annulée proprement entre deux éléments.':
+        'Campaign cancelled cleanly between two items.',
+    'élément {} absent': 'item {} missing',
+    "n'est plus une copie exacte approuvée": 'is no longer an approved exact copy',
+    'déjà dans la corbeille Google Photos': 'already in the Google Photos trash',
+    "empreinte téléchargée différente de l'export":
+        'downloaded hash differs from the export',
+    "corbeille constatée malgré l'erreur": 'found in the trash despite the error',
+    'élément non retrouvé dans la corbeille': 'item not found in the trash',
+    'état illisible': 'unreadable state',
+    "arrêt brutal de l'application": 'the application stopped abruptly',
+    'absent de la corbeille après reprise : revalidation complète':
+        'not in the trash after resuming: full revalidation',
+    'état illisible après reprise : suivi manuel':
+        'unreadable state after resuming: manual follow-up',
+    "déclaré par l'utilisateur, non vérifié": 'declared by the user, not verified',
+    'Aucune bibliothèque permanente : aucun élément ne pourra être éligible.':
+        'No permanent library: no item can be eligible.',
+    'Dossier local en double : {}': 'Duplicate local folder: {}',
+    'Dossier local inaccessible (débranché ?) : {}': 'Local folder unreachable (unplugged?): {}',
+    'Adresse de compte Google invalide : {}': 'Invalid Google account address: {}',
+    'Compte Google en double : {}': 'Duplicate Google account: {}',
+    "L'export Takeout {} est dans la bibliothèque permanente {} : il n'y comptera pas comme "
+    "sauvegarde.":
+        'The Takeout export {} is inside the permanent library {}: it will not count as a '
+        'backup there.',
+    'La date minimale est postérieure à la date maximale.':
+        'The minimum date is after the maximum date.',
+    'La politique personnalisée exige au moins une copie.':
+        'The custom policy requires at least one copy.',
+    'périphérique {}:{} sans identité': 'device {}:{} without identity',
+    'numéro de série illisible': 'unreadable serial number',
+    'lecteur réseau non résolu': 'network drive not resolved',
+    'volume sans identifiant': 'volume without identifier',
+    'identité inconnue': 'unknown identity',
+    'descripteur de disque illisible': 'unreadable disk descriptor',
+    'numéro de série absent': 'no serial number',
+    'volume réparti sur plusieurs disques': 'volume spread over several disks',
+    'partage réseau \\\\{}': 'network share \\\\{}',
+    'Simulation du nettoyage : {}': 'Cleanup dry run: {}',
+    'Rapports de simulation': 'Dry-run reports',
+    'Aucun élément éligible : rien à approuver.': 'No eligible item: nothing to approve.',
+    "le rapport de simulation n'a pas été ouvert": 'the dry-run report was not opened',
+    'la phrase de confirmation ne correspond pas': 'the confirmation phrase does not match',
+    'le compte Google confirmé ne correspond pas': 'the confirmed Google account does not match',
+    "la sauvegarde automatique des appareils n'est pas confirmée désactivée":
+        'device auto-backup is not confirmed as turned off',
+    "l'avertissement sur la corbeille n'est pas accepté": 'the trash warning is not accepted',
+    'Approbation refusée : {}.': 'Approval refused: {}.',
+    'simulation {}, {} éléments': 'dry run {}, {} items',
+    'Simulation non approuvée.': 'Dry run not approved.',
+    'Une simulation plus récente existe : approuvez-la.': 'A newer dry run exists: approve it.',
+    'Les sources, la politique ou les imports ont changé depuis la simulation : une nouvelle '
+    'simulation est requise.':
+        'The sources, the policy or the imports changed since the dry run: a new dry run is '
+        'required.',
+    "L'élément « {} » a changé depuis la simulation : une nouvelle simulation est requise.":
+        'Item “{}” changed since the dry run: a new dry run is required.',
+    'METTRE {} ÉLÉMENTS À LA CORBEILLE': 'MOVE {} ITEMS TO TRASH',
+    'dossier temporaire ou de transit ({})': 'temporary or transit folder ({})',
+    '{} : hors bibliothèque permanente': '{}: outside the permanent library',
+    '{} : support débranché': '{}: drive unplugged',
+    '{} : fichier en ligne non téléchargé': '{}: online-only file not downloaded',
+    'aucun fichier exporté': 'no exported file',
+    'pas de copie exacte en bibliothèque permanente : {}':
+        'no exact copy in the permanent library: {}',
+    "{} : modifié ou disparu depuis l'analyse": '{}: changed or gone since the analysis',
+    '{} : aucune copie accessible': '{}: no reachable copy',
+    '{} : {} support(s) indépendant(s) sur {} exigé(s)':
+        '{}: {} independent drive(s) out of {} required',
+    '{} : {} copie(s) sur {}': '{}: {} copy(ies) out of {}',
+    'aucune copie à lire': 'no copy to read',
+    'à faire au moment du nettoyage': 'done at cleanup time',
+    'copies seulement dans des dossiers temporaires : {}':
+        'copies only in temporary folders: {}',
+    'aucun lien Google Photos (url) dans le JSON': 'no Google Photos link (url) in the JSON',
+    "version modifiée sans son original dans l'export":
+        'edited version without its original in the export',
+    'signalements : {}': 'flags: {}',
+    'décision manuelle : {}': 'manual decision: {}',
+    'niveau {} : revue manuelle': 'level {}: manual review',
+    'élément {}': 'item {}',
+    'hors des bornes de dates': 'outside the date range',
+    'pas de JSON associé': 'no associated JSON',
+    'copie du JSON absente ou illisible': 'JSON copy missing or unreadable',
+    'copie du JSON incohérente': 'JSON copy inconsistent',
+    'en attente': 'pending',
+    'éligible': 'eligible',
+    'protégé': 'protected',
+    'absent en local': 'missing locally',
+    'sauvegarde non vérifiée': 'backup not verified',
+    "{} : contenu modifié depuis l'analyse": '{}: content changed since the analysis',
+    '{} : {} copie(s) vérifiée(s) sur {} exigée(s)': '{}: {} verified copy(ies) out of {} required',
+    'Exports déjà importés : rien à faire.': 'Exports already imported: nothing to do.',
+    'Analyse des métadonnées JSON': 'Reading the JSON metadata',
+    'Cet export contient {} élément(s) déjà rattaché(s) à un autre compte Google : import '
+    'refusé pour {}.':
+        'This export contains {} item(s) already linked to another Google account: import '
+        'refused for {}.',
+    "Enregistrement de l'inventaire cloud": 'Saving the cloud inventory',
+    'Import Takeout terminé pour {}': 'Takeout import finished for {}',
+    'Aucune source Takeout pour ce compte.': 'No Takeout source for this account.',
+    'Lecture des exports Takeout de {}': 'Reading the Takeout exports of {}',
+    'Indexation des bibliothèques locales': 'Indexing the local libraries',
+    'Dossier local inaccessible (débranché ?) : ses fichiers restent indexés mais ne comptent '
+    'pas':
+        'Local folder unreachable (unplugged?): its files stay indexed but do not count',
+    'Le support de ce dossier a changé : tout est à revérifier':
+        'The drive of this folder changed: everything will be checked again',
+    'Indexation locale terminée': 'Local indexing finished',
+    "Lecteur débranché pendant le calcul des empreintes : ses fichiers ne comptent plus "
+    "jusqu'à son retour":
+        'Drive unplugged while hashing: its files do not count until it is back',
+    'Fichier local illisible : {}': 'Unreadable local file: {}',
+    'Entrée Takeout illisible : {}': 'Unreadable Takeout entry: {}',
+    'Lecture des métadonnées des médias exportés': 'Reading the metadata of exported media',
+    'Lecture des métadonnées locales': 'Reading the local metadata',
+    'durée': 'duration',
+    'Recherche des correspondances visuelles et des candidats':
+        'Looking for visual matches and candidates',
+    'images échantillonnées proches ; encodage différent':
+        'sampled frames close; different encoding',
+    'résolution': 'resolution',
+    'cadence': 'frame rate',
+    '; encodage différent : {}': '; different encoding: {}',
+    '; encodage différent': '; different encoding',
+    'métadonnées illisibles': 'unreadable metadata',
+    '{} fichier(s) datés par Google Takeout': '{} file(s) dated by Google Takeout',
+    'dossier de transit non supprimé : {}': 'transit folder not removed: {}',
+    'Préparation des fichiers à importer': 'Preparing the files to import',
+    'approuvé': 'approved',
+    'Photos exportées': 'Exported photos',
+    'Vidéos exportées': 'Exported videos',
+    'Médias locaux indexés': 'Indexed local media',
+    'Copies binaires exactes': 'Exact binary copies',
+    'Correspondances probables': 'Probable matches',
+    'Candidats (métadonnées)': 'Candidates (metadata)',
+    'Absents en local': 'Missing locally',
+    'Protégés': 'Protected',
+    'Ambigus': 'Ambiguous',
+    'Échecs de vérification de sauvegarde': 'Backup verification failures',
+    'Éléments cloud identifiés': 'Identified cloud items',
+    'Éligibles à la suppression': 'Eligible for deletion',
+    'Volume exporté éligible (octets)': 'Eligible exported volume (bytes)',
+    'Revue manuelle': 'Manual review',
+    'Exclus': 'Excluded',
+    "Le volume exporté n'est pas le quota Google récupéré : les médias « Économiseur "
+    "d'espace » envoyés avant le 1er juin 2021 ne comptent pas dans le quota, et l'espace "
+    "n'est rendu qu'après la purge de la corbeille.":
+        'The exported volume is not the Google storage you get back: “Storage saver” media '
+        'uploaded before 1 June 2021 do not count against the quota, and the space is only '
+        'freed once the trash is emptied.',
+    'Rapport de campagne': 'Campaign report',
+    'Rapport de simulation': 'Dry-run report',
+    'Synthèse': 'Summary',
+    'Campagne': 'Campaign',
+    'Élément': 'Item',
+    'Couleur': 'Colour',
+    'Motifs': 'Reasons',
+    'Éléments non éligibles (2 000 premiers)': 'Items not eligible (first 2,000)',
+    'tentés': 'attempted',
+    'mis à la corbeille': 'moved to trash',
+    'en échec': 'failed',
+    'ignorés': 'skipped',
+    'non confirmés': 'unconfirmed',
+    'suivi manuel': 'manual follow-up',
+    "déclarés par l'utilisateur": 'declared by the user',
+    'Copie binaire exacte en bibliothèque permanente': 'Exact binary copy in the permanent library',
+    'Fichier local accessible': 'Local file reachable',
+    'SHA-256 recalculé juste avant la suppression': 'SHA-256 recomputed just before deletion',
+    'Pas dans un dossier temporaire': 'Not in a temporary folder',
+    'Élément cloud identifié de façon unique': 'Cloud item uniquely identified',
+    'Élément cloud vérifié indépendamment': 'Cloud item independently verified',
+    'Aucune ambiguïté': 'No ambiguity',
+    'Métadonnées préservées': 'Metadata preserved',
+    'Politique de sauvegarde satisfaite': 'Backup policy met',
+    'copie binaire exacte': 'exact binary copy',
+    'contenu visuel identique': 'identical visual content',
+    'correspondance probable': 'probable match',
+    'candidat (métadonnées)': 'candidate (metadata)',
+    'aucune': 'none',
+    'JSON illisible ou incomplet': 'JSON unreadable or incomplete',
+    'titre du JSON différent du nom': 'JSON title differs from the file name',
+    'version modifiée de {}': 'edited version of {}',
+    "original absent de l'export": 'original missing from the export',
+    'vidéo de {}': 'video of {}',
+    'plusieurs photos possibles pour la vidéo': 'several possible photos for the video',
+    'un JSON pour plusieurs médias': 'one JSON for several media',
+    'Chemin hors du dossier de transit : {}': 'Path outside the transit folder: {}',
+    "Entrée absente de l'archive : {}": 'Entry missing from the archive: {}',
+    "Archive .tgz non prise en charge, extrayez-la d'abord : {}":
+        '.tgz archive not supported, extract it first: {}',
+    'Source Takeout introuvable ou illisible : {}': 'Takeout source not found or unreadable: {}',
+    # ---------------------------------------------------------------- interface
+    'Espace :': 'Workspace:',
+    'Tri des photos': 'Photo sorting',
+    'Nettoyage Google Photos': 'Google Photos cleanup',
+    '1. Sources': '1. Sources',
+    '2. Tableau de bord': '2. Dashboard',
+    '3. Résultats': '3. Results',
+    '4. Revue manuelle': '4. Manual review',
+    '5. Nettoyage': '5. Cleanup',
+    'Campagne interrompue détectée : elle sera vérifiée au prochain démarrage du nettoyage.':
+        'Interrupted campaign found: it will be checked when the cleanup next starts.',
+    "Arrêt en cours (l'élément en cours se termine)…": 'Stopping (the current item finishes)…',
+    'Analyse terminée : {} simulation(s) produite(s).': 'Analysis finished: {} dry run(s) made.',
+    'Simulation refaite pour {} compte(s).': 'Dry run redone for {} account(s).',
+    'Nettoyage terminé. Vérifiez la corbeille Google Photos.':
+        'Cleanup finished. Check the Google Photos trash.',
+    'Sélectionnez des éléments absents de la bibliothèque locale (niveau 5).':
+        'Select items missing from the local library (level 5).',
+    "Choisissez d'abord une destination dans l'espace Tri des photos.":
+        'First choose a destination in the Photo sorting workspace.',
+    "Copier {} élément(s) depuis les exports Takeout vers {} en les triant comme d'habitude ? "
+    "Rien n'est supprimé.":
+        'Copy {} item(s) from the Takeout exports to {}, sorted as usual? Nothing is deleted.',
+    'Import terminé : {} copié(s), {} déjà présent(s), {} échec(s).':
+        'Import finished: {} copied, {} already there, {} failed.',
+    'Exporter': 'Export',
+    '{} ligne(s) exportée(s) vers {}': '{} row(s) exported to {}',
+    "Journal d'audit": 'Audit log',
+    'Échec : ': 'Failed: ',
+    'Éligibles': 'Eligible',
+    'Déjà à la corbeille': 'Already in trash',
+    'Simulation': 'Dry run',
+    'Approbation': 'Approval',
+    "Chaque compte a sa propre simulation, son propre navigateur (profil dédié) et ses propres "
+    "rapports. Les comptes approuvés sont traités en même temps. Connectez-vous vous-même dans "
+    "la fenêtre du navigateur : l'application ne voit jamais votre mot de passe.":
+        'Each account has its own dry run, its own browser (dedicated profile) and its own '
+        'reports. Approved accounts are processed at the same time. Sign in yourself in the '
+        'browser window: the application never sees your password.',
+    'Refaire la simulation (tous les comptes)': 'Redo the dry run (all accounts)',
+    'Ouvrir le rapport': 'Open the report',
+    'Approuver…': 'Approve…',
+    'Ouvrir le navigateur de connexion': 'Open the sign-in browser',
+    "J'ai vérifié le lot pilote": 'I checked the pilot batch',
+    'Démarrer le nettoyage des comptes approuvés': 'Start cleaning the approved accounts',
+    'Arrêter': 'Stop',
+    'Ouvrir la corbeille Google Photos': 'Open the Google Photos trash',
+    "Exporter le journal d'audit": 'Export the audit log',
+    'Suppression manuelle (éléments approuvés hors automate)':
+        'Manual deletion (approved items outside automation)',
+    'Ouvrir le lien': 'Open the link',
+    'Je les ai supprimés moi-même': 'I deleted them myself',
+    'Journal': 'Log',
+    'non approuvée': 'not approved',
+    'approuvée': 'approved',
+    'valide': 'valid',
+    'à vérifier': 'to check',
+    'vérifié': 'checked',
+    "Ajoutez un compte Google dans l'onglet Sources.": 'Add a Google account in the Sources tab.',
+    'Comptes approuvés prêts : {}': 'Approved accounts ready: {}',
+    'Aucun compte approuvé : lancez une simulation, ouvrez son rapport, puis approuvez-la.':
+        'No approved account: run a dry run, open its report, then approve it.',
+    'Rapport': 'Report',
+    'Rapport introuvable : refaites la simulation.': 'Report not found: redo the dry run.',
+    'Simulation approuvée pour {}': 'Dry run approved for {}',
+    'Navigateur': 'Browser',
+    'Navigateur ouvert pour {} : connectez-vous vous-même, puis laissez la fenêtre ouverte.':
+        'Browser opened for {}: sign in yourself, then leave the window open.',
+    'Lot pilote': 'Pilot batch',
+    'Avez-vous ouvert la corbeille Google Photos et vérifié que les éléments du lot pilote sont '
+    'bien ceux attendus, et que les copies locales sont intactes ?':
+        'Did you open the Google Photos trash and check that the pilot batch items are the '
+        'expected ones, and that the local copies are intact?',
+    'Nettoyage': 'Cleanup',
+    'Démarrer la mise à la corbeille pour : {} ?\nChaque élément est revérifié juste avant '
+    '(copies locales, hash du téléchargement, compte connecté).':
+        'Start moving to trash for: {}?\nEach item is checked again just before (local '
+        'copies, download hash, signed-in account).',
+    'Suppression manuelle': 'Manual deletion',
+    'Confirmez-vous avoir mis vous-même ces {} élément(s) à la corbeille ? Ce sera noté comme '
+    'déclaré, non vérifié.':
+        'Do you confirm you moved these {} item(s) to the trash yourself? It will be recorded '
+        'as declared, not verified.',
+    'Simulation {} : {}': 'Dry run {}: {}',
+    'Simulation {} : {} à la corbeille, {} échec(s), {} ignoré(s)':
+        'Dry run {}: {} moved to trash, {} failed, {} skipped',
+    'Approuver la mise à la corbeille': 'Approve moving to trash',
+    'Compte :': 'Account:',
+    'Éléments éligibles :': 'Eligible items:',
+    "<b>Avant d'approuver :</b><ul><li>Désactivez la sauvegarde automatique Google Photos sur "
+    "vos téléphones et tablettes : sinon les photos supprimées peuvent être renvoyées dans le "
+    "cloud.</li><li>Les éléments vont dans la corbeille Google Photos, d'où ils restent "
+    "récupérables environ 60 jours. L'application ne vide jamais la corbeille.</li><li>Une "
+    "photo mise à la corbeille disparaît aussi des albums partagés et des appareils "
+    "synchronisés.</li><li>Seuls les doublons exacts (SHA-256 identique, vérifié juste avant) "
+    "sont traités automatiquement ; un lot pilote est demandé la première fois.</li></ul>":
+        '<b>Before approving:</b><ul><li>Turn off Google Photos auto-backup on your phones and '
+        'tablets: otherwise deleted photos may be uploaded again.</li><li>Items go to the '
+        'Google Photos trash, where they stay recoverable for about 60 days. The application '
+        'never empties the trash.</li><li>A photo moved to the trash also disappears from '
+        'shared albums and synced devices.</li><li>Only exact duplicates (identical SHA-256, '
+        'checked just before) are processed automatically; a pilot batch is required the '
+        'first time.</li></ul>',
+    "Ouvrez d'abord le rapport de simulation de ce compte (bouton « Ouvrir le rapport »).":
+        'First open the dry-run report of this account (“Open the report” button).',
+    'adresse du compte Google': 'Google account address',
+    'Recopiez exactement : ': 'Type exactly: ',
+    'Confirmez le compte Google :': 'Confirm the Google account:',
+    "J'ai désactivé la sauvegarde automatique sur mes appareils":
+        'I turned off auto-backup on my devices',
+    "J'ai compris que les éléments vont dans la corbeille Google Photos et que je dois la vider "
+    "moi-même":
+        'I understand that items go to the Google Photos trash and that I must empty it myself',
+    'Approuver': 'Approve',
+    'Copie exacte, tous les contrôles passés': 'Exact copy, all checks passed',
+    'Revue manuelle requise': 'Manual review required',
+    'Sauvegarde locale manquante ou non vérifiée': 'Local backup missing or not verified',
+    'Exclu ou non pris en charge': 'Excluded or not supported',
+    'En attente de traitement': 'Waiting to be processed',
+    'Copie binaire exacte': 'Exact binary copy',
+    'Contenu visuel identique': 'Identical visual content',
+    'Candidat (métadonnées)': 'Candidate (metadata)',
+    'Correspondance probable': 'Probable match',
+    'Aucune correspondance': 'No match',
+    'réussi': 'passed',
+    'échec': 'failed',
+    'vérifiée': 'verified',
+    'non vérifiable': 'cannot be verified',
+    'insuffisante': 'insufficient',
+    'simulation': 'dry run',
+    'éligibles': 'eligible',
+    'déjà traités': 'already processed',
+    "Aucune analyse pour l'instant.": 'No analysis yet.',
+    "Lancer l'analyse (tous les comptes)": 'Run the analysis (all accounts)',
+    'Ouvrir le dernier rapport': 'Open the latest report',
+    "L'analyse importe les exports Takeout de chaque compte, indexe les bibliothèques locales, "
+    "compare tout et produit une simulation par compte. Elle ne supprime, ne déplace et ne "
+    "modifie rien.":
+        'The analysis imports the Takeout exports of each account, indexes the local '
+        'libraries, compares everything and makes one dry run per account. It deletes, moves '
+        'and changes nothing.',
+    'Bibliothèque locale': 'Local library',
+    'Couverture de sauvegarde vérifiée': 'Verified backup coverage',
+    'Volume supprimable estimé': 'Estimated removable volume',
+    'Avancement du nettoyage': 'Cleanup progress',
+    "Le volume exporté n'est pas le quota Google récupéré : les médias « Économiseur d'espace » "
+    "envoyés avant le 1er juin 2021 ne comptent pas dans le quota, et l'espace n'est rendu "
+    "qu'après la purge de la corbeille (60 jours, ou à la main).":
+        'The exported volume is not the Google storage you get back: “Storage saver” media '
+        'uploaded before 1 June 2021 do not count against the quota, and the space is only '
+        'freed once the trash is emptied (60 days, or by hand).',
+    'Tous les comptes': 'All accounts',
+    '(aucune)': '(none)',
+    'au moment du nettoyage': 'at cleanup time',
+    'non éligible': 'not eligible',
+    'présent dans le cloud': 'in the cloud',
+    'disparu du cloud': 'gone from the cloud',
+    'supprimé à la main (déclaré)': 'deleted by hand (declared)',
+    'Rechercher (nom, lien)…': 'Search (name, link)…',
+    'Tous les niveaux': 'All levels',
+    'Éligibles seulement': 'Eligible only',
+    'Ouvrir dans la revue manuelle': 'Open in manual review',
+    'Importer les absents sélectionnés dans la bibliothèque…':
+        'Import the selected missing items into the library…',
+    'Exporter la sélection (CSV)…': 'Export the selection (CSV)…',
+    'éléments': 'items',
+    "Pas d'aperçu": 'No preview',
+    'Aperçu': 'Preview',
+    'Albums : ': 'Albums: ',
+    'Date de prise de vue': 'Capture date',
+    'Référence Google Photos': 'Google Photos reference',
+    'Taille exportée': 'Exported size',
+    'Type de correspondance': 'Match type',
+    'Vérification cloud': 'Cloud check',
+    'Éligibilité': 'Eligibility',
+    'Ouvrir la version exportée': 'Open the exported version',
+    'Ouvrir la version locale': 'Open the local version',
+    'Critère': 'Criterion',
+    'Exporté': 'Exported',
+    'Local': 'Local',
+    'Approuver (suppression manuelle)': 'Approve (manual deletion)',
+    'Exclure': 'Exclude',
+    'Protéger': 'Protect',
+    'Importer dans la bibliothèque': 'Import into the library',
+    "Une approbation ici n'autorise jamais la suppression automatique : l'élément rejoint la "
+    "liste de suppression manuelle, avec son lien.":
+        'An approval here never allows automatic deletion: the item joins the manual deletion '
+        'list, with its link.',
+    'Aucun élément à revoir.': 'Nothing to review.',
+    'décision': 'decision',
+    'Vidéo : utilisez « Ouvrir la version exportée »': 'Video: use “Open the exported version”',
+    'Aucune version locale trouvée': 'No local version found',
+    'Vidéo : utilisez « Ouvrir la version locale »': 'Video: use “Open the local version”',
+    'Nom': 'Name',
+    'Taille': 'Size',
+    'Dimensions': 'Dimensions',
+    'Date de prise de vue (EXIF)': 'Capture date (EXIF)',
+    'Date Google Takeout': 'Google Takeout date',
+    'Appareil': 'Camera',
+    'Durée (s)': 'Duration (s)',
+    'Codec / cadence': 'Codec / frame rate',
+    'non calculé': 'not computed',
+    'Correspondance': 'Match',
+    'Rôle': 'Role',
+    'Association JSON': 'JSON association',
+    "L'élément sera ajouté à la liste de suppression MANUELLE (lien direct). L'automate ne le "
+    "touchera jamais. Continuer ?":
+        'The item will be added to the MANUAL deletion list (direct link). Automation will '
+        'never touch it. Continue?',
+    'Précédent': 'Previous',
+    'Suivant': 'Next',
+    'Charger les éléments à revoir': 'Load the items to review',
+    'Zoom': 'Zoom',
+    'Version exportée (cloud)': 'Exported version (cloud)',
+    'Version locale': 'Local version',
+    'Extensions exclues': 'Excluded extensions',
+    'AAAA-MM-JJ (vide = sans limite)': 'YYYY-MM-DD (empty = no limit)',
+    'Date de prise de vue minimale': 'Earliest capture date',
+    'Date de prise de vue maximale': 'Latest capture date',
+    'Comptes Google et exports Takeout': 'Google accounts and Takeout exports',
+    'Comptes (gérés séparément)': 'Accounts (handled separately)',
+    'Ajouter un compte…': 'Add an account…',
+    'Retirer': 'Remove',
+    'Archives ZIP ou dossiers Takeout du compte sélectionné':
+        'ZIP archives or Takeout folders of the selected account',
+    'Ajouter des archives ZIP…': 'Add ZIP archives…',
+    'Ajouter un dossier extrait…': 'Add an extracted folder…',
+    'Politique de sauvegarde': 'Backup policy',
+    'Standard : une copie permanente vérifiée': 'Standard: one verified permanent copy',
+    'Recommandée : deux copies vérifiées sur deux supports physiques distincts':
+        'Recommended: two verified copies on two separate physical drives',
+    'Personnalisée : nombre de copies indépendantes vérifiées':
+        'Custom: number of verified independent copies',
+    'Copies exigées (personnalisée)': 'Copies required (custom)',
+    "Attester qu'un partage réseau n'est pas hébergé sur ce poste…":
+        'Attest that a network share is not hosted on this computer…',
+    "Deux dossiers ou deux partitions d'un même disque ne comptent que pour un support.":
+        'Two folders or two partitions of the same disk count as one drive only.',
+    'Partages attestés : ': 'Attested shares: ',
+    'aucun': 'none',
+    'Dossier ou lecteur local': 'Local folder or drive',
+    'Promouvoir en bibliothèque permanente': 'Promote to permanent library',
+    "Ce dossier comptera désormais comme une sauvegarde permanente. Confirmez qu'il s'agit "
+    "bien d'un emplacement définitif, que vous conservez et sauvegardez.":
+        'This folder will now count as a permanent backup. Confirm that it is a lasting '
+        'location that you keep and back up.',
+    'Sous-dossier à exclure': 'Subfolder to exclude',
+    'Compte Google': 'Google account',
+    "Adresse du compte Google (aucun mot de passe n'est demandé ni conservé) :":
+        'Google account address (no password is asked for or kept):',
+    'Adresse invalide ou déjà présente.': 'Invalid address, or already listed.',
+    'Archives Google Takeout': 'Google Takeout archives',
+    'Dossier Takeout extrait': 'Extracted Takeout folder',
+    'Partage réseau indépendant': 'Independent network share',
+    "Nom du serveur (par exemple NAS pour \\\\NAS\\photos). Vous attestez que ce partage n'est "
+    "pas hébergé sur ce poste ; l'attestation est tracée.":
+        'Server name (for example NAS for \\\\NAS\\photos). You attest that this share is not '
+        'hosted on this computer; the attestation is logged.',
+    'Bibliothèque permanente': 'Permanent library',
+    'Dossiers et lecteurs locaux': 'Local folders and drives',
+    'Validé': 'Validated',
+    'Ajouter un dossier ou un lecteur…': 'Add a folder or drive…',
+    'Promouvoir en bibliothèque permanente…': 'Promote to permanent library…',
+    'Un dossier Takeout ne compte jamais comme sauvegarde, sauf promotion explicite et validée. '
+    'Les lecteurs réseau (\\\\serveur\\partage) sont acceptés.':
+        'A Takeout folder never counts as a backup, unless explicitly promoted and validated. '
+        'Network drives (\\\\server\\share) are accepted.',
+    'Exclusions et dates': 'Exclusions and dates',
+    'Exclure un sous-dossier…': 'Exclude a subfolder…',
+    'Sous-dossiers exclus': 'Excluded subfolders',
+}
