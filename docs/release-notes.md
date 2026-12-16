@@ -1,3 +1,20 @@
+# Trieur Photo 1.3.5
+
+**Français**
+
+- **Comptes liés (partage avec un partenaire)** : nouveau réglage dans *Sources*, « Ce
+  compte voit aussi les photos de ». Les photos partagées sont rendues à leur
+  propriétaire, ne sont nettoyées que depuis son compte, et n'arrêtent plus l'inventaire
+  de l'autre. Partage dans les deux sens : les photos communes sont gardées des deux
+  côtés.
+
+**English**
+
+- **Linked accounts (partner sharing)**: new setting in *Sources*, "This account also
+  sees the photos of". Shared photos are given back to their owner, are only cleaned from
+  the owner's account, and no longer stop the other account's inventory. Two-way sharing:
+  common photos are kept on both sides.
+
 # Trieur Photo 1.3.4
 
 **Français**

@@ -89,6 +89,16 @@ ouvert, si un autre compte y est connecté, si la session expire, si Google dema
 vérification ou si l'interface ne correspond plus. Un parcours interrompu ne déclare
 jamais un élément « disparu ».
 
+### Comptes liés (partage avec un partenaire)
+
+Si un compte voit les photos d'un autre dans sa propre grille (partage avec un partenaire
+Google Photos), indiquez-le dans *Sources* : sélectionnez le compte qui **voit** les
+photos, puis choisissez l'autre dans « Ce compte voit aussi les photos de ». Les photos
+présentes dans les deux grilles sont alors rendues à leur propriétaire : elles ne peuvent
+être nettoyées que depuis son compte. Si les deux comptes se voient l'un l'autre, une
+photo présente dans les deux grilles n'a pas de propriétaire connu : elle est gardée des
+deux côtés.
+
 ### Préparer un export Takeout (facultatif)
 
 Sur <https://takeout.google.com>, ne cochez que **Google Photos**, format ZIP, taille

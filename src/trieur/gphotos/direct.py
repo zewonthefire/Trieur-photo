@@ -190,7 +190,20 @@ def inventory_direct(gp: GPStore, cfg: GPhotosConfig, email: str, driver: CloudD
     res = DirectResult(None, complete=listing.complete)
     counters = res.counters
     counters["grid_items"] = len(entries)
-    foreign = _foreign_urls(gp, account_id, entries)
+    viewers = {gp.ensure_account(v) for v in cfg.viewers_of(email)}
+    foreign = _foreign_urls(gp, account_id, entries, viewers)
+    acc_cfg = cfg.account(email)
+    owners = [gp.ensure_account(o) for o in (acc_cfg.sees_photos_of if acc_cfg else [])
+              if cfg.account(o) is not None]
+    if foreign and owners:
+        # partner sharing declared: the owners' photos are simply not this account's
+        partner = _foreign_urls(gp, account_id, entries, set()) & {
+            str(r[0]) for r in gp.all(
+                f"SELECT url FROM gp_cloud_item WHERE state='present' AND account_id IN "
+                f"({','.join('?' * len(owners))})", owners)}
+        entries = [e for e in entries if e.url not in partner]
+        counters["partner_skipped"] = len(partner)
+        foreign -= partner
     if foreign:
         # shared by a partner, or listed under another account by an earlier import: never
         # this account's to clean, so these items are left out instead of refusing it all
@@ -199,7 +212,8 @@ def inventory_direct(gp: GPStore, cfg: GPhotosConfig, email: str, driver: CloudD
         res.messages.append(
             f"{len(foreign)} élément(s) de la grille appartiennent déjà à un autre compte "
             f"configuré (partage avec un partenaire, ou export Takeout d'un compte ajouté à "
-            f"l'autre) : ils sont laissés de côté pour {email}.")
+            f"l'autre) : ils sont laissés de côté pour {email}. En cas de partage avec un "
+            f"partenaire, indiquez-le dans Sources (« Ce compte voit aussi les photos de »).")
     with gp.tx() as c:
         import_id = int(c.execute(
             "INSERT INTO gp_takeout_import(account_id,started) VALUES(?,?)",
@@ -237,17 +251,60 @@ def inventory_direct(gp: GPStore, cfg: GPhotosConfig, email: str, driver: CloudD
     return res
 
 
-def _foreign_urls(gp: GPStore, account_id: int, entries: list[GridEntry]) -> set[str]:
-    """Links of the grid already present in another account's inventory."""
+def _foreign_urls(gp: GPStore, account_id: int, entries: list[GridEntry],
+                  viewers: set[int] | None = None) -> set[str]:
+    """Links of the grid already present in another account's inventory.
+
+    Accounts that see this one's photos through partner sharing (*viewers*) do not count:
+    the photos are this account's, and :func:`reconcile_partners` takes them back.
+    """
     urls = sorted({e.url for e in entries})
+    others = sorted(viewers or set())
+    skip = f" AND account_id NOT IN ({','.join('?' * len(others))})" if others else ""
     foreign: set[str] = set()
     for i in range(0, len(urls), 500):
         chunk = urls[i : i + 500]
         q = ",".join("?" * len(chunk))
         foreign.update(r[0] for r in gp.all(
-            f"SELECT url FROM gp_cloud_item WHERE account_id<>? AND state='present' AND "
-            f"url IN ({q})", [account_id, *chunk]))
+            f"SELECT url FROM gp_cloud_item WHERE account_id<>? AND state='present'{skip} AND "
+            f"url IN ({q})", [account_id, *others, *chunk]))
     return foreign
+
+
+def reconcile_partners(gp: GPStore, cfg: GPhotosConfig) -> int:
+    """Partner sharing: a photo seen by a viewer account that its owner also has is the
+    owner's. It leaves the viewer's lists (state 'gone', flag 'partner'). Returns the count.
+    """
+    moved = 0
+    pairs = [(gp.ensure_account(viewer.email), gp.ensure_account(owner_email))
+             for viewer in cfg.accounts for owner_email in viewer.sees_photos_of
+             if cfg.account(owner_email) is not None]
+    mutual = {(v, o) for v, o in pairs if (o, v) in pairs}
+    # both see each other: a photo in both grids has no known owner, so neither cleans it
+    targets = [(v, o) for v, o in pairs if (v, o) not in mutual]
+    with gp.tx() as c:
+        for v, o in sorted(mutual):
+            if v < o:
+                c.execute("CREATE TEMP TABLE IF NOT EXISTS gp_tmp_shared(url TEXT)")
+                c.execute("DELETE FROM gp_tmp_shared")
+                c.execute("INSERT INTO gp_tmp_shared SELECT a.url FROM gp_cloud_item a JOIN "
+                          "gp_cloud_item b ON b.url=a.url WHERE a.account_id=? AND "
+                          "b.account_id=? AND a.state='present' AND b.state='present' AND "
+                          "a.url<>''", (v, o))
+                cur = c.execute(
+                    "UPDATE gp_cloud_item SET state='gone', flags=CASE WHEN flags='' THEN "
+                    "'partner' ELSE flags || ',partner' END WHERE account_id IN (?,?) AND "
+                    "url IN (SELECT url FROM gp_tmp_shared)", (v, o))
+                moved += cur.rowcount
+    for v, o in targets:
+        with gp.tx() as c:
+            cur = c.execute(
+                "UPDATE gp_cloud_item SET state='gone', flags=CASE WHEN flags='' THEN "
+                "'partner' ELSE flags || ',partner' END WHERE account_id=? AND "
+                "state='present' AND url<>'' AND url IN (SELECT url FROM gp_cloud_item "
+                "WHERE account_id=? AND state='present')", (v, o))
+            moved += cur.rowcount
+    return moved
 
 
 _EXPORT_COLS = ("inner_path,folder,name,ext,size,crc,sha256,width,height,duration,codec,fps,"

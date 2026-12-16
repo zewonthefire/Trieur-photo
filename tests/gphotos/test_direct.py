@@ -341,3 +341,65 @@ def test_items_of_another_account_are_left_out_not_refused(direct_world) -> None
     acc = g.gp.ensure_account(EMAIL)
     assert g.gp.scalar("SELECT COUNT(*) FROM gp_cloud_item WHERE account_id=? AND url=?",
                        (acc, url)) == 0
+
+
+def test_partner_sharing_gives_photos_back_to_their_owner(tmp_path: Path, resolver) -> None:  # type: ignore[no-untyped-def]
+    """rmalibe-like viewer sees the owner's photos; the viewer crawled first."""
+    eng = Engine(tmp_path / "state")
+    g = GPhotosEngine(eng, resolver=resolver, reader_factory=lambda: MetaReader(
+        use_exiftool=False), config_path=tmp_path / "gphotos.json")
+    g.evaluator = lambda cfg: evaluator(g.gp, cfg, tmp_path)  # type: ignore[method-assign]
+    for lib in ("lib1", "lib2"):
+        (tmp_path / lib).mkdir()
+    owner, viewer = "owner@example.com", "viewer@example.com"
+    shared: dict[str, FakeItem] = {}
+    for i in range(3):
+        d = synth.jpeg_bytes(900 + i, date=f"2022:02:0{i + 1} 09:00:00")
+        shared[f"AF1QipOWN{i:04d}"] = FakeItem(d, f"O_{i}.jpg",
+                                               taken=datetime(2022, 2, i + 1, 9))
+        for lib in ("lib1", "lib2"):
+            (tmp_path / lib / f"O_{i}.jpg").write_bytes(d)
+    fakes = {owner: FakeGooglePhotos(account=owner, items=dict(shared)),
+             viewer: FakeGooglePhotos(account=viewer, items=dict(shared))}  # same items
+    roots = [LocalRoot(str(tmp_path / "lib1")), LocalRoot(str(tmp_path / "lib2"))]
+    cfg = GPhotosConfig(local_roots=roots, interval_s=0, direct_interval_s=0,
+                        accounts=[AccountConfig(viewer, sees_photos_of=[owner])])
+    g.analyze(cfg, driver_factory=lambda e: make_driver(fakes[e]))  # the viewer alone first
+    cfg = cfg.copy(accounts=[AccountConfig(viewer, sees_photos_of=[owner]),
+                             AccountConfig(owner)])
+    assert g.validate(cfg)[0] == []
+    res = g.analyze(cfg, driver_factory=lambda e: make_driver(fakes[e]))
+    assert not res.import_errors, res.import_errors
+    assert res.direct[owner].counters.get("foreign_skipped", 0) == 0
+    by = {d.email: d.stats for d in res.dry_runs}
+    assert by[owner]["eligible"] == 3 and by[viewer]["eligible"] == 0, by
+    flags = g.gp.all("SELECT flags FROM gp_cloud_item WHERE account_id=?",
+                     (g.gp.ensure_account(viewer),))
+    assert all("partner" in r[0] for r in flags)
+    res = g.analyze(cfg, driver_factory=lambda e: make_driver(fakes[e]))  # steady state
+    assert res.direct[viewer].counters["partner_skipped"] == 3
+    assert not res.direct[viewer].messages
+    assert {d.email: d.stats["eligible"] for d in res.dry_runs} == {owner: 3, viewer: 0}
+    eng.close()
+
+
+def test_mutual_sharing_keeps_shared_photos_in_both(tmp_path: Path) -> None:
+    from trieur.core.store import Store
+    from trieur.gphotos.db import GPStore
+    from trieur.gphotos.direct import reconcile_partners
+
+    store = Store(tmp_path / "s.db")
+    gp = GPStore(store)
+    a, b = gp.ensure_account("a@example.com"), gp.ensure_account("b@example.com")
+    with gp.tx() as c:
+        for acc, urls in ((a, ("u1", "u2")), (b, ("u2", "u3"))):
+            for u in urls:
+                c.execute("INSERT INTO gp_cloud_item(account_id,ckey,url,first_import,"
+                          "last_import,state) VALUES(?,?,?,1,1,'present')", (acc, u, u))
+    cfg = GPhotosConfig(accounts=[AccountConfig("a@example.com", sees_photos_of=["b@example.com"]),
+                                  AccountConfig("b@example.com", sees_photos_of=["a@example.com"])])
+    assert reconcile_partners(gp, cfg) == 2
+    present = {(r[0], r[1]) for r in gp.all("SELECT account_id, url FROM gp_cloud_item WHERE "
+                                            "state='present'")}
+    assert present == {(a, "u1"), (b, "u3")}
+    store.close()

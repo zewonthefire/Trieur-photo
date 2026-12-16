@@ -85,7 +85,9 @@ class _Json:
 
 def import_takeout(gp: GPStore, email: str, sources: Sequence[str],
                    edited_suffixes: Sequence[str], token: ControlToken | None = None,
-                   sink: EventSink = null_sink, full_export: bool = True) -> ImportResult:
+                   sink: EventSink = null_sink, full_export: bool = True,
+                   viewers: Sequence[str] = ()) -> ImportResult:
+    """*viewers*: accounts that see this one's photos through partner sharing."""
     token = token or ControlToken()
     account_id = gp.ensure_account(email)
     if not sources:
@@ -115,8 +117,9 @@ def import_takeout(gp: GPStore, email: str, sources: Sequence[str],
             sink(LogEvent("info", "Exports déjà importés : rien à faire."))
             return ImportResult(None, skipped=True,
                                 messages=["Exports déjà importés : rien à faire."])
+        viewer_ids = sorted(gp.ensure_account(v) for v in viewers)
         return _import(gp, account_id, email, opened, listings, fingerprints, edited_suffixes,
-                       token, sink, full_export)
+                       token, sink, full_export, viewer_ids)
     finally:
         for src in opened:
             src.close()
@@ -125,7 +128,7 @@ def import_takeout(gp: GPStore, email: str, sources: Sequence[str],
 def _import(gp: GPStore, account_id: int, email: str, opened: list[TakeoutSource],
             listings: list[list[Entry]], fingerprints: list[str],
             edited_suffixes: Sequence[str], token: ControlToken, sink: EventSink,
-            full_export: bool) -> ImportResult:
+            full_export: bool, viewer_ids: Sequence[int] = ()) -> ImportResult:
     counters: dict[str, int] = {}
 
     def bump(k: str, n: int = 1) -> None:
@@ -167,9 +170,11 @@ def _import(gp: GPStore, account_id: int, email: str, opened: list[TakeoutSource
         for i in range(0, len(url_list), 500):
             chunk = url_list[i : i + 500]
             q = ",".join("?" * len(chunk))
+            skip = (f" AND account_id NOT IN ({','.join('?' * len(viewer_ids))})"
+                    if viewer_ids else "")
             for r in gp.all(f"SELECT url FROM gp_cloud_item WHERE account_id<>? AND "
-                            f"state='present' AND url IN ({q})",
-                            [account_id, *chunk]):
+                            f"state='present'{skip} AND url IN ({q})",
+                            [account_id, *viewer_ids, *chunk]):
                 foreign.add(r[0])
         if foreign:
             raise ImportRefused(

@@ -145,6 +145,16 @@ class SourcesPage(QWidget):
         lb.addWidget(self.test_btn)
         lb.addStretch(1)
         right.addLayout(lb)
+        pr = QHBoxLayout()
+        pr.addWidget(QLabel(tr("Ce compte voit aussi les photos de :")))
+        self.partner = QComboBox()
+        self.partner.setToolTip(tr(
+            "Partage avec un partenaire Google Photos : les photos de l'autre compte "
+            "apparaissent dans celui-ci. Elles restent à leur propriétaire et ne sont jamais "
+            "nettoyées depuis ce compte."))
+        self.partner.currentIndexChanged.connect(self._partner_changed)
+        pr.addWidget(self.partner, 1)
+        right.addLayout(pr)
         self.takeouts = QListWidget()
         right.addWidget(QLabel(tr("Exports Takeout du compte sélectionné (facultatif)")))
         right.addWidget(self.takeouts)
@@ -311,6 +321,15 @@ class SourcesPage(QWidget):
             self.mode.setText(tr("Ajoutez un compte Google."))
             return
         self.takeouts.addItems(acc.takeout_sources)
+        self.partner.blockSignals(True)
+        self.partner.clear()
+        self.partner.addItem(tr("(aucun partage)"), "")
+        for other in self._cfg.accounts:
+            if other is not acc:
+                self.partner.addItem(other.email, other.email)
+        current = acc.sees_photos_of[0] if acc.sees_photos_of else ""
+        self.partner.setCurrentIndex(max(0, self.partner.findData(current)))
+        self.partner.blockSignals(False)
         if acc.direct:
             self.mode.setText(tr(
                 "Mode direct : la bibliothèque Google Photos de ce compte sera lue dans son "
@@ -323,6 +342,14 @@ class SourcesPage(QWidget):
         item = self.accounts.item(row)
         if item is not None:
             item.setToolTip(tr("Mode direct") if acc.direct else tr("Mode Takeout"))
+
+    def _partner_changed(self) -> None:
+        acc = self._current_account()
+        if acc is None:
+            return
+        email = str(self.partner.currentData() or "")
+        acc.sees_photos_of = [email] if email else []
+        self._emit()
 
     def _test(self) -> None:
         acc = self._current_account()
@@ -352,7 +379,10 @@ class SourcesPage(QWidget):
     def _rm_account(self) -> None:
         row = self.accounts.currentRow()
         if 0 <= row < len(self._cfg.accounts):
+            gone = self._cfg.accounts[row].email.casefold()
             del self._cfg.accounts[row]
+            for other in self._cfg.accounts:
+                other.sees_photos_of = [x for x in other.sees_photos_of if x.casefold() != gone]
             self.accounts.takeItem(row)
             self._emit()
 

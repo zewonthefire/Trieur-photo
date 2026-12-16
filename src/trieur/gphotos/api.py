@@ -44,7 +44,12 @@ from trieur.gphotos.cleanup.runner import (
 from trieur.gphotos.config import GPhotosConfig, validate
 from trieur.gphotos.db import GPStore
 from trieur.gphotos.devices import DeviceResolver, default_resolver
-from trieur.gphotos.direct import DIRECT_KIND, DirectResult, inventory_direct
+from trieur.gphotos.direct import (
+    DIRECT_KIND,
+    DirectResult,
+    inventory_direct,
+    reconcile_partners,
+)
 from trieur.gphotos.dryrun import (
     ApprovalError,
     DryRunResult,
@@ -179,7 +184,7 @@ class GPhotosEngine:
             try:
                 res.imports[a.email] = import_takeout(self.gp, a.email, a.takeout_sources,
                                                       cfg.edited_suffixes, token, sink,
-                                                      full_export)
+                                                      full_export, cfg.viewers_of(a.email))
             except Exception as exc:
                 from trieur.core.events import Cancelled
 
@@ -206,6 +211,10 @@ class GPhotosEngine:
         if direct:
             self.inventory_direct(cfg, direct, driver_factory or
                                   self.playwright_driver_factory(cfg), token, sink, res)
+        shared = reconcile_partners(self.gp, cfg)
+        if shared:
+            sink(LogEvent("info", f"{shared} photo(s) partagée(s) par un partenaire rendues à "
+                                  f"leur compte propriétaire"))
         res.match = run_matching(self.gp, cfg, token, sink, advanced, self.reader_factory)
         res.dry_runs = self.dry_run(cfg, token, sink, emails)
         return res

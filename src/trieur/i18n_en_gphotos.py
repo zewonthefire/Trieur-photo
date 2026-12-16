@@ -679,4 +679,21 @@ EN_GPHOTOS: dict[str, str] = {
     "côté pour {}.":
         '{} grid item(s) already belong to another configured account (partner sharing, or a '
         "Takeout export of one account added to the other): they are left out for {}.",
+    'Ce compte voit aussi les photos de :': 'This account also sees the photos of:',
+    "Partage avec un partenaire Google Photos : les photos de l'autre compte apparaissent dans "
+    "celui-ci. Elles restent à leur propriétaire et ne sont jamais nettoyées depuis ce compte.":
+        "Google Photos partner sharing: the other account's photos show in this one. They "
+        'stay with their owner and are never cleaned from this account.',
+    '(aucun partage)': '(no sharing)',
+    "Partage avec un partenaire : {} n'est pas un autre compte configuré (compte {}).":
+        'Partner sharing: {} is not another configured account (account {}).',
+    '{} photo(s) partagée(s) par un partenaire rendues à leur compte propriétaire':
+        '{} photo(s) shared by a partner given back to their owner account',
+    "{} élément(s) de la grille appartiennent déjà à un autre compte configuré (partage avec "
+    "un partenaire, ou export Takeout d'un compte ajouté à l'autre) : ils sont laissés de "
+    "côté pour {}. En cas de partage avec un partenaire, indiquez-le dans Sources (« Ce "
+    "compte voit aussi les photos de »).":
+        '{} grid item(s) already belong to another configured account (partner sharing, or a '
+        "Takeout export of one account added to the other): they are left out for {}. For "
+        'partner sharing, say so in Sources ("This account also sees the photos of").',
 }

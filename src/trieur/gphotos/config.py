@@ -52,6 +52,9 @@ class AccountConfig:
     label: str = ""
     takeout_sources: list[str] = field(default_factory=list)  # ZIP files or folders
     browser_port: int = 0  # 0 = automatic (one port per account)
+    # partner sharing: this account also sees (in its grid) the photos of these accounts,
+    # which stay theirs and are never cleaned from here
+    sees_photos_of: list[str] = field(default_factory=list)
 
     @property
     def direct(self) -> bool:
@@ -128,6 +131,12 @@ class GPhotosConfig:
         k = email.strip().casefold()
         return next((a for a in self.accounts if a.email.strip().casefold() == k), None)
 
+    def viewers_of(self, email: str) -> list[str]:
+        """Accounts that see *email*'s photos through partner sharing."""
+        k = email.strip().casefold()
+        return [a.email for a in self.accounts
+                if k in (x.strip().casefold() for x in a.sees_photos_of)]
+
     def roots_with_role(self, role: RootRole) -> list[LocalRoot]:
         return [r for r in self.local_roots if r.role == role]
 
@@ -202,6 +211,10 @@ def validate(cfg: GPhotosConfig, check_disk: bool = True) -> tuple[list[str], li
         if e in emails:
             errors.append(f"Compte Google en double : {a.email}")
         emails.add(e)
+        for other in a.sees_photos_of:
+            if other.strip().casefold() == e or cfg.account(other) is None:
+                errors.append(f"Partage avec un partenaire : {other} n'est pas un autre compte "
+                              f"configuré (compte {a.email}).")
         if a.direct:
             warnings.append(f"Compte {a.email} en mode direct (sans Takeout) : ouvrez son "
                             "navigateur de connexion et connectez-vous avant l'analyse.")
