@@ -84,6 +84,7 @@ def test_analysis_of_several_accounts_is_separate_and_harmless(world, tmp_path: 
     assert before == after  # the dry run changed nothing
     dash = g.dashboard()
     assert dash["stats"]["eligible"] == 4 and len(dash["accounts"]) == 2
+    assert dash["stats"]["local_media"] == res.dry_runs[0].stats["local_media"]  # not summed
     one = g.dashboard(res.dry_runs[0].account_id)
     assert one["stats"]["eligible"] == 2
     rows = g.results(ResultQuery(account_id=res.dry_runs[1].account_id), 0, 50)

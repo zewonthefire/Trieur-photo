@@ -192,7 +192,10 @@ class GPhotosEngine:
                 continue
             stats = json.loads(dr["stats_json"])
             for k, v in stats.items():
-                agg[k] = agg.get(k, 0) + int(v)
+                if k == "local_media":  # the same local library for every account
+                    agg[k] = max(agg.get(k, 0), int(v))
+                else:
+                    agg[k] = agg.get(k, 0) + int(v)
             trashed = int(self.gp.scalar("SELECT COUNT(*) FROM gp_cloud_item WHERE account_id=? "
                                          "AND state IN ('trashed','manual_done')", (acc_id,)))
             totals["accounts"].append({"account_id": acc_id,
