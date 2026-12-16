@@ -255,3 +255,11 @@ def test_dashboard_categories_are_disjoint_and_open_the_list(qtbot, space) -> No
     s.dashboard.category_requested.emit("cat_missing")
     assert s.tabs.currentWidget() is s.results and s.results.model.total == 2
     assert s.results.model.row(0)["category"] == "cat_missing"  # type: ignore[index]
+
+
+def test_speed_settings_in_sources(qtbot, space) -> None:  # type: ignore[no-untyped-def]
+    s, _g, _acc = space
+    s.sources.tabs_spin.setValue(5)
+    s.sources.pause_spin.setValue(2.5)
+    cfg = s.sources.config()
+    assert cfg.direct_workers == 5 and cfg.direct_interval_s == 2.5

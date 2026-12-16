@@ -333,10 +333,11 @@ class GPStore:
         row = self.one("SELECT account_id FROM gp_account WHERE email_key=?", (key,))
         if row is not None:
             return int(row[0])
-        with self.tx() as c:
-            cur = c.execute("INSERT INTO gp_account(email,email_key,label,created) "
-                            "VALUES(?,?,?,?)", (email.strip(), key, label, now_iso()))
-            return int(cur.lastrowid or 0)
+        with self.tx() as c:  # several accounts' threads may create the same one at once
+            c.execute("INSERT OR IGNORE INTO gp_account(email,email_key,label,created) "
+                      "VALUES(?,?,?,?)", (email.strip(), key, label, now_iso()))
+            return int(c.execute("SELECT account_id FROM gp_account WHERE email_key=?",
+                                 (key,)).fetchone()[0])
 
     def account_email(self, account_id: int) -> str:
         return str(self.scalar("SELECT email FROM gp_account WHERE account_id=?",

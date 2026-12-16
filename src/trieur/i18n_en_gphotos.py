@@ -696,4 +696,17 @@ EN_GPHOTOS: dict[str, str] = {
         '{} grid item(s) already belong to another configured account (partner sharing, or a '
         "Takeout export of one account added to the other): they are left out for {}. For "
         'partner sharing, say so in Sources ("This account also sees the photos of").',
+    'Vitesse': 'Speed',
+    "Nombre d'onglets du navigateur qui téléchargent des originaux en même temps, pour chaque "
+    "compte (mode direct). Au-delà de 3, Google peut ralentir ou demander une vérification.":
+        'Number of browser tabs downloading originals at the same time, for each account '
+        '(direct mode). Above 3, Google may slow down or ask for a check.',
+    "Un disque dur classique est plus rapide lu par un seul fil : n'augmentez qu'avec "
+    "prudence.": 'A classic hard disk is faster read by a single thread: increase with care.',
+    'Onglets en parallèle par compte (Google Photos)':
+        'Parallel tabs per account (Google Photos)',
+    'Pause entre deux téléchargements, par onglet': 'Pause between two downloads, per tab',
+    'Fils de lecture par disque SSD': 'Reading threads per SSD',
+    'Fils de lecture par disque dur': 'Reading threads per hard disk',
+    'Onglet supplémentaire indisponible : {}': 'Extra tab unavailable: {}',
 }

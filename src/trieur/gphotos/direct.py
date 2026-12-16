@@ -23,8 +23,11 @@ Archived items and the locked folder are not in the grid: direct mode never sees
 from __future__ import annotations
 
 import bisect
+import contextlib
 import json
 import posixpath
+import queue
+import threading
 import time
 from collections.abc import Callable
 from dataclasses import dataclass, field
@@ -162,8 +165,13 @@ def taken_ts_of(info: LabelInfo) -> int | None:
 
 def inventory_direct(gp: GPStore, cfg: GPhotosConfig, email: str, driver: CloudDriver,
                      token: ControlToken | None = None, sink: EventSink = null_sink,
+                     more_drivers: Callable[[], CloudDriver] | None = None,
                      ) -> DirectResult:
-    """Inventory one account through its browser. Raises DriverStop on a stop condition."""
+    """Inventory one account through its browser. Raises DriverStop on a stop condition.
+
+    *more_drivers* opens one more tab of the same browser: originals are then downloaded
+    in ``cfg.direct_workers`` tabs at once (each tab still pauses between two downloads).
+    """
     token = token or ControlToken()
     account_id = gp.ensure_account(email)
     sink(PhaseEvent(Phase.SCAN, f"Inventaire de Google Photos dans le navigateur : {email}"))
@@ -226,7 +234,7 @@ def inventory_direct(gp: GPStore, cfg: GPhotosConfig, email: str, driver: CloudD
     res.import_id = import_id
     try:
         _record(gp, cfg, account_id, email, import_id, archive_id, entries, driver, token,
-                sink, res)
+                sink, res, more_drivers)
     except BaseException:
         with gp.tx() as c:
             c.execute("UPDATE gp_takeout_import SET finished=?, state='interrupted', "
@@ -314,7 +322,8 @@ _EXPORT_COLS = ("inner_path,folder,name,ext,size,crc,sha256,width,height,duratio
 
 def _record(gp: GPStore, cfg: GPhotosConfig, account_id: int, email: str, import_id: int,
             archive_id: int, entries: list[GridEntry], driver: CloudDriver,
-            token: ControlToken, sink: EventSink, res: DirectResult) -> None:
+            token: ControlToken, sink: EventSink, res: DirectResult,
+            more_drivers: Callable[[], CloudDriver] | None = None) -> None:
     counters = res.counters
     # exports downloaded by earlier inventories, carried over as they are
     previous: dict[int, list[Any]] = {}
@@ -371,46 +380,103 @@ def _record(gp: GPStore, cfg: GPhotosConfig, account_id: int, email: str, import
     if not todo:
         return
     sink(PhaseEvent(Phase.HASH, f"Vérification des originaux dans Google Photos : {email}"))
-    failures = 0
-    for n, e in enumerate(todo, 1):
-        token.checkpoint()
-        sink(ProgressEvent(Phase.HASH, n - 1, len(todo),
-                           current=f"{email} — téléchargement et SHA-256 de l'original (web) — "
-                                   f"{e.label or e.url}"))
-        inspected: dict[str, _Inspected] = {}
+    jobs: queue.SimpleQueue[GridEntry] = queue.SimpleQueue()
+    for e in todo:
+        jobs.put(e)
+    lock = threading.Lock()
+    stop = threading.Event()
+    errors: list[BaseException] = []
+    state = {"failures": 0, "done": 0}
 
-        def inspect(name: str, opener: Callable[[], IO[bytes]],
-                    store: dict[str, _Inspected] = inspected) -> None:
-            store[name] = _inspect(name, opener)
+    def bump(key: str, n: int = 1) -> None:
+        counters[key] = counters.get(key, 0) + n
 
+    def work(drv: CloudDriver) -> None:
+        while not stop.is_set():
+            try:
+                e = jobs.get_nowait()
+            except queue.Empty:
+                return
+            token.checkpoint()
+            sink(ProgressEvent(Phase.HASH, state["done"], len(todo),
+                               current=f"{email} — téléchargement et SHA-256 de l'original "
+                                       f"(web) — {e.label or e.url}"))
+            inspected: dict[str, _Inspected] = {}
+
+            def inspect(name: str, opener: Callable[[], IO[bytes]],
+                        store: dict[str, _Inspected] = inspected) -> None:
+                store[name] = _inspect(name, opener)
+
+            try:
+                drv.open_item(e.url)
+                files = drv.download_original(e.url, inspect)
+            except AlreadyInTrash:
+                with lock:
+                    bump("already_trashed")
+                    state["done"] += 1
+                continue
+            except DriverStop as exc:
+                if exc.kind not in (StopKind.ITEM_UNIDENTIFIED, StopKind.DOWNLOAD_FAILED):
+                    raise
+                with lock:
+                    state["failures"] += 1
+                    state["done"] += 1
+                    bump("failed")
+                    failures = state["failures"]
+                sink(LogEvent("warning", f"Original non vérifié : {exc}", e.url))
+                if failures >= MAX_CONSECUTIVE_FAILURES:
+                    raise DriverStop(exc.kind, f"{failures} échecs de suite") from exc
+                continue
+            if files:
+                _store_download(gp, account_id, import_id, archive_id, item_ids[e.url], e,
+                                infos[e.url], files, inspected)
+            with lock:
+                state["failures"] = 0
+                state["done"] += 1
+                done = state["done"]
+                if files:
+                    bump("downloaded")
+                    bump("downloaded_files", len(files))
+                    bump("downloaded_bytes", sum(f.size for f in files))
+            if done % 25 == 0:
+                sink(LogEvent("info", f"{done}/{len(todo)} original(aux) vérifié(s) pour "
+                                      f"{email}"))
+            if not jobs.empty():
+                _wait(token, cfg.direct_interval_s)
+
+    def guarded(drv: CloudDriver) -> None:
         try:
-            driver.open_item(e.url)
-            files = driver.download_original(e.url, inspect)
-        except AlreadyInTrash:
-            counters["already_trashed"] = counters.get("already_trashed", 0) + 1
-            continue
-        except DriverStop as exc:
-            if exc.kind not in (StopKind.ITEM_UNIDENTIFIED, StopKind.DOWNLOAD_FAILED):
-                raise
-            failures += 1
-            counters["failed"] = counters.get("failed", 0) + 1
-            sink(LogEvent("warning", f"Original non vérifié : {exc}", e.url))
-            if failures >= MAX_CONSECUTIVE_FAILURES:
-                raise DriverStop(exc.kind, f"{failures} échecs de suite") from exc
-            continue
-        failures = 0
-        if not files:
-            continue
-        _store_download(gp, account_id, import_id, archive_id, item_ids[e.url], e,
-                        infos[e.url], files, inspected)
-        counters["downloaded"] = counters.get("downloaded", 0) + 1
-        counters["downloaded_files"] = counters.get("downloaded_files", 0) + len(files)
-        counters["downloaded_bytes"] = counters.get("downloaded_bytes", 0) + sum(
-            f.size for f in files)
-        if n % 25 == 0:
-            sink(LogEvent("info", f"{n}/{len(todo)} original(aux) vérifié(s) pour {email}"))
-        if n < len(todo):
-            _wait(token, cfg.direct_interval_s)
+            work(drv)
+        except BaseException as exc:  # noqa: BLE001 - re-raised by the caller thread
+            with lock:
+                errors.append(exc)
+            stop.set()
+
+    def extra_worker() -> None:
+        # each extra tab is opened, used and closed in its own thread (Playwright rule)
+        try:
+            drv = more_drivers() if more_drivers is not None else None
+        except Exception as exc:  # noqa: BLE001 - fewer tabs, same result
+            sink(LogEvent("warning", f"Onglet supplémentaire indisponible : {exc}"))
+            return
+        if drv is None:
+            return
+        try:
+            guarded(drv)
+        finally:
+            with contextlib.suppress(Exception):
+                drv.close()
+
+    workers = max(1, min(cfg.direct_workers, len(todo))) if more_drivers is not None else 1
+    threads = [threading.Thread(target=extra_worker, name=f"gp-direct-tab{i}", daemon=True)
+               for i in range(1, workers)]
+    for t in threads:
+        t.start()
+    guarded(driver)
+    for t in threads:
+        t.join()
+    if errors:
+        raise errors[0]
 
 
 def _store_download(gp: GPStore, account_id: int, import_id: int, archive_id: int,

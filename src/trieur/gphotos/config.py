@@ -96,6 +96,7 @@ class GPhotosConfig:
     direct_interval_s: float = 1.0  # pause between two downloads of originals
     direct_max_downloads: int = 2000  # per analysis; the rest waits for the next one
     direct_date_tolerance_s: int = 2  # grid date vs local EXIF date
+    direct_workers: int = 3  # browser tabs downloading originals at once (1 to 6)
 
     def __post_init__(self) -> None:
         self.local_roots = [r if isinstance(r, LocalRoot) else LocalRoot(**r)
@@ -115,6 +116,7 @@ class GPhotosConfig:
         self.direct_interval_s = max(0.0, float(self.direct_interval_s))
         self.direct_max_downloads = max(1, int(self.direct_max_downloads))
         self.direct_date_tolerance_s = max(0, int(self.direct_date_tolerance_s))
+        self.direct_workers = min(6, max(1, int(self.direct_workers)))
 
     # ------------------------------------------------------------------ derived
     def required_copies(self) -> int:

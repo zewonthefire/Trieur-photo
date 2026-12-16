@@ -403,3 +403,19 @@ def test_mutual_sharing_keeps_shared_photos_in_both(tmp_path: Path) -> None:
                                             "state='present'")}
     assert present == {(a, "u1"), (b, "u3")}
     store.close()
+
+
+def test_several_tabs_download_in_parallel(direct_world) -> None:
+    g, cfg, fake, _keys = direct_world
+    opened: list[int] = []
+
+    def factory(_e: str):  # type: ignore[no-untyped-def]
+        opened.append(1)
+        return make_driver(fake)
+
+    res = g.analyze(cfg.copy(direct_workers=3), driver_factory=factory)
+    assert len(opened) == 3  # one tab for the grid + two more for the downloads
+    assert res.direct[EMAIL].counters["downloaded"] == 5
+    assert res.dry_runs[0].stats["eligible"] == 4
+    res = g.analyze(cfg.copy(direct_workers=1), driver_factory=factory)
+    assert len(opened) == 4

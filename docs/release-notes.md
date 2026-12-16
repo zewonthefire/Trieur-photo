@@ -1,3 +1,19 @@
+# Trieur Photo 1.3.6
+
+**Français**
+
+- **Téléchargements en parallèle** en mode direct : plusieurs onglets du même navigateur
+  vérifient des originaux en même temps (3 par défaut, de 1 à 6), pour chaque compte.
+- Nouveau groupe **Vitesse** dans *Sources* : nombre d'onglets en parallèle, pause entre
+  deux téléchargements, fils de lecture par disque SSD et par disque dur.
+
+**English**
+
+- **Parallel downloads** in direct mode: several tabs of the same browser verify
+  originals at the same time (3 by default, 1 to 6), for each account.
+- New **Speed** group in *Sources*: parallel tabs, pause between two downloads, reading
+  threads per SSD and per hard disk.
+
 # Trieur Photo 1.3.5
 
 **Français**

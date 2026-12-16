@@ -10,6 +10,7 @@ from PySide6.QtWidgets import (
     QAbstractItemView,
     QButtonGroup,
     QComboBox,
+    QDoubleSpinBox,
     QFileDialog,
     QFormLayout,
     QGroupBox,
@@ -201,6 +202,34 @@ class SourcesPage(QWidget):
         g4l.addWidget(QLabel(tr("Deux dossiers ou deux partitions d'un même disque ne comptent "
                                 "que pour un support.")))
         lay.addWidget(g4)
+
+        # speed
+        g5 = QGroupBox(tr("Vitesse"))
+        f5 = QFormLayout(g5)
+        self.tabs_spin = QSpinBox()
+        self.tabs_spin.setRange(1, 6)
+        self.tabs_spin.setToolTip(tr("Nombre d'onglets du navigateur qui téléchargent des "
+                                     "originaux en même temps, pour chaque compte (mode "
+                                     "direct). Au-delà de 3, Google peut ralentir ou demander "
+                                     "une vérification."))
+        self.pause_spin = QDoubleSpinBox()
+        self.pause_spin.setRange(0.0, 10.0)
+        self.pause_spin.setSingleStep(0.5)
+        self.pause_spin.setSuffix(" s")
+        self.ssd_spin = QSpinBox()
+        self.ssd_spin.setRange(1, 16)
+        self.hdd_spin = QSpinBox()
+        self.hdd_spin.setRange(1, 4)
+        self.hdd_spin.setToolTip(tr("Un disque dur classique est plus rapide lu par un seul "
+                                    "fil : n'augmentez qu'avec prudence."))
+        for spin in (self.tabs_spin, self.ssd_spin, self.hdd_spin):
+            spin.valueChanged.connect(self._emit)
+        self.pause_spin.valueChanged.connect(self._emit)
+        f5.addRow(tr("Onglets en parallèle par compte (Google Photos)"), self.tabs_spin)
+        f5.addRow(tr("Pause entre deux téléchargements, par onglet"), self.pause_spin)
+        f5.addRow(tr("Fils de lecture par disque SSD"), self.ssd_spin)
+        f5.addRow(tr("Fils de lecture par disque dur"), self.hdd_spin)
+        lay.addWidget(g5)
         lay.addStretch(1)
         self.roots.cellChanged.connect(lambda *_: self._emit())
 
@@ -223,6 +252,10 @@ class SourcesPage(QWidget):
             self.accounts.setCurrentRow(0)
         self.policy_radios[cfg.backup_policy].setChecked(True)
         self.copies.setValue(cfg.custom_copies)
+        self.tabs_spin.setValue(cfg.direct_workers)
+        self.pause_spin.setValue(cfg.direct_interval_s)
+        self.ssd_spin.setValue(cfg.hash_workers_ssd)
+        self.hdd_spin.setValue(cfg.hash_workers_hdd)
         self.attested.setText(tr("Partages attestés : ") + (", ".join(cfg.attested_independent)
                                                           or tr("aucun")))
         self._loading = False
@@ -263,7 +296,9 @@ class SourcesPage(QWidget):
             excluded_extensions=[e for e in self.exts.text().replace(";", ",").split(",")
                                  if e.strip()],
             min_date=self.min_date.text().strip(), max_date=self.max_date.text().strip(),
-            backup_policy=policy, custom_copies=self.copies.value())
+            backup_policy=policy, custom_copies=self.copies.value(),
+            direct_workers=self.tabs_spin.value(), direct_interval_s=self.pause_spin.value(),
+            hash_workers_ssd=self.ssd_spin.value(), hash_workers_hdd=self.hdd_spin.value())
 
     def _emit(self) -> None:
         if not self._loading:

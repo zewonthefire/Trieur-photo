@@ -14,6 +14,7 @@ import threading
 from collections.abc import Callable, Sequence
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
+from functools import partial
 from pathlib import Path
 from typing import Any
 
@@ -241,7 +242,8 @@ class GPhotosEngine:
             drv: CloudDriver | None = None
             try:
                 drv = driver_factory(email)
-                r = inventory_direct(self.gp, cfg, email, drv, token, sink)
+                r = inventory_direct(self.gp, cfg, email, drv, token, sink,
+                                     more_drivers=partial(driver_factory, email))
                 res.direct[email] = r
                 for m in r.messages:
                     sink(LogEvent("warning", f"{email} : {m}"))

@@ -79,7 +79,10 @@ Ensuite tout est identique : seul un SHA-256 égal à celui d'un fichier local r
 élément éligible, la simulation et l'approbation sont obligatoires, et le nettoyage
 retélécharge chaque original juste avant la corbeille (contrôle 6).
 
-Réglages (`gphotos.json`) : `direct_max_downloads` (2000 téléchargements par analyse ; le
+Réglages (groupe *Vitesse* de *Sources*) : nombre d'onglets qui téléchargent en même
+temps (`direct_workers`, 3 par défaut, de 1 à 6 ; au-delà de 3, Google peut ralentir ou
+demander une vérification) et pause entre deux téléchargements. Dans `gphotos.json` :
+`direct_max_downloads` (2000 téléchargements par analyse ; le
 reste attend l'analyse suivante), `direct_interval_s` (1 s entre deux téléchargements),
 `direct_date_tolerance_s` (2 s). Le parcours de la grille prend environ une minute par
 millier d'éléments ; le téléchargement dépend de votre connexion.
