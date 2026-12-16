@@ -190,7 +190,16 @@ def inventory_direct(gp: GPStore, cfg: GPhotosConfig, email: str, driver: CloudD
     res = DirectResult(None, complete=listing.complete)
     counters = res.counters
     counters["grid_items"] = len(entries)
-    _refuse_foreign(gp, account_id, email, entries)
+    foreign = _foreign_urls(gp, account_id, entries)
+    if foreign:
+        # shared by a partner, or listed under another account by an earlier import: never
+        # this account's to clean, so these items are left out instead of refusing it all
+        entries = [e for e in entries if e.url not in foreign]
+        counters["foreign_skipped"] = len(foreign)
+        res.messages.append(
+            f"{len(foreign)} élément(s) de la grille appartiennent déjà à un autre compte "
+            f"configuré (partage avec un partenaire, ou export Takeout d'un compte ajouté à "
+            f"l'autre) : ils sont laissés de côté pour {email}.")
     with gp.tx() as c:
         import_id = int(c.execute(
             "INSERT INTO gp_takeout_import(account_id,started) VALUES(?,?)",
@@ -228,19 +237,17 @@ def inventory_direct(gp: GPStore, cfg: GPhotosConfig, email: str, driver: CloudD
     return res
 
 
-def _refuse_foreign(gp: GPStore, account_id: int, email: str, entries: list[GridEntry]) -> None:
+def _foreign_urls(gp: GPStore, account_id: int, entries: list[GridEntry]) -> set[str]:
+    """Links of the grid already present in another account's inventory."""
     urls = sorted({e.url for e in entries})
-    foreign = 0
+    foreign: set[str] = set()
     for i in range(0, len(urls), 500):
         chunk = urls[i : i + 500]
         q = ",".join("?" * len(chunk))
-        foreign += int(gp.scalar(
-            f"SELECT COUNT(*) FROM gp_cloud_item WHERE account_id<>? AND url IN ({q})",
-            [account_id, *chunk]))
-    if foreign:
-        raise DriverStop(StopKind.ACCOUNT_CHANGED,
-                         f"{foreign} élément(s) déjà rattaché(s) à un autre compte Google : "
-                         f"inventaire refusé pour {email}")
+        foreign.update(r[0] for r in gp.all(
+            f"SELECT url FROM gp_cloud_item WHERE account_id<>? AND state='present' AND "
+            f"url IN ({q})", [account_id, *chunk]))
+    return foreign
 
 
 _EXPORT_COLS = ("inner_path,folder,name,ext,size,crc,sha256,width,height,duration,codec,fps,"

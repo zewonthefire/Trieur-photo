@@ -674,4 +674,9 @@ EN_GPHOTOS: dict[str, str] = {
     'aucun élément à ouvrir': 'no item to open',
     '{} ({} autre(s) élément(s) non reconnu(s) : {})':
         '{} ({} other item(s) not recognised: {})',
+    "{} élément(s) de la grille appartiennent déjà à un autre compte configuré (partage avec "
+    "un partenaire, ou export Takeout d'un compte ajouté à l'autre) : ils sont laissés de "
+    "côté pour {}.":
+        '{} grid item(s) already belong to another configured account (partner sharing, or a '
+        "Takeout export of one account added to the other): they are left out for {}.",
 }

@@ -1,3 +1,19 @@
+# Trieur Photo 1.3.4
+
+**Français**
+
+- Mode direct : les éléments déjà rattachés à un autre compte configuré (photos partagées
+  par un partenaire, ou export Takeout d'un compte ajouté à l'autre) sont laissés de côté
+  pour ce compte, avec un message, au lieu d'arrêter tout l'inventaire. Seuls les
+  éléments encore présents dans l'autre compte comptent.
+
+**English**
+
+- Direct mode: items already listed under another configured account (photos shared by
+  a partner, or one account's Takeout export added to the other) are left out for this
+  account, with a message, instead of stopping the whole inventory. Only items still
+  present in the other account count.
+
 # Trieur Photo 1.3.3
 
 **Français**

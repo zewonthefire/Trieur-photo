@@ -321,3 +321,23 @@ def test_connection_test_prefers_a_photo_and_lists_buttons_on_failure() -> None:
     fake.ui_changed = True
     lines = make_driver(fake).diagnose()
     assert not lines[-1][0] and "Boutons vus sur la page" in lines[-1][2]
+
+
+def test_items_of_another_account_are_left_out_not_refused(direct_world) -> None:
+    g, cfg, fake, keys = direct_world
+    other = g.gp.ensure_account("partner@example.com")
+    url = f"https://photos.google.com/photo/{keys['same0']}"
+    with g.gp.tx() as c:
+        c.execute("INSERT INTO gp_takeout_import(account_id,started) VALUES(?,?)", (other, "x"))
+        c.execute("INSERT INTO gp_cloud_item(account_id,ckey,url,first_import,last_import,state)"
+                  " VALUES(?,?,?,1,1,'present')", (other, url, url))
+    res = g.analyze(cfg, driver_factory=lambda _e: make_driver(fake))
+    assert EMAIL not in res.import_errors
+    d = res.direct[EMAIL]
+    assert d.counters["foreign_skipped"] == 1 and d.counters["grid_items"] == 6
+    assert any("autre compte" in m for m in d.messages)
+    assert res.dry_runs[-1].stats["eligible"] == 3 or any(
+        r.stats["eligible"] == 3 for r in res.dry_runs)
+    acc = g.gp.ensure_account(EMAIL)
+    assert g.gp.scalar("SELECT COUNT(*) FROM gp_cloud_item WHERE account_id=? AND url=?",
+                       (acc, url)) == 0

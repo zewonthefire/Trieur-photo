@@ -167,7 +167,8 @@ def _import(gp: GPStore, account_id: int, email: str, opened: list[TakeoutSource
         for i in range(0, len(url_list), 500):
             chunk = url_list[i : i + 500]
             q = ",".join("?" * len(chunk))
-            for r in gp.all(f"SELECT url FROM gp_cloud_item WHERE account_id<>? AND url IN ({q})",
+            for r in gp.all(f"SELECT url FROM gp_cloud_item WHERE account_id<>? AND "
+                            f"state='present' AND url IN ({q})",
                             [account_id, *chunk]):
                 foreign.add(r[0])
         if foreign:
