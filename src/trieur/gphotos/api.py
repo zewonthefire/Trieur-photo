@@ -580,10 +580,11 @@ class GPhotosEngine:
         """Factory attaching to each account's own browser (own profile, own port)."""
 
         def factory(email: str) -> CloudDriver:
-            from trieur.gphotos.browser.playwright_driver import SessionDriver
+            from trieur.gphotos.browser.playwright_driver import SessionDriver, ensure_browser
 
             port = self.browser_port(cfg, email)
             try:
+                ensure_browser(cfg.browser_channel, account_dir_name(email), port)
                 return SessionDriver(port, cfg.ui_language)
             except DriverStop:
                 raise

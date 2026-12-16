@@ -1,3 +1,23 @@
+# Trieur Photo 1.3.7
+
+**Français**
+
+- **Téléchargements en parallèle réparés** : avec plusieurs onglets, le navigateur rangeait
+  les originaux dans le dossier d'un autre onglet (« ENOENT … copyfile »). Tous les
+  onglets écrivent désormais dans un dossier commun du dossier de transit.
+- **La fenêtre Edge d'un compte ne se ferme plus** à la fin d'une analyse : le dernier
+  onglet est laissé ouvert. Si la fenêtre a été fermée, elle est rouverte toute seule sur
+  le profil du compte (la connexion Google y est conservée).
+
+**English**
+
+- **Parallel downloads fixed**: with several tabs, the browser saved originals in another
+  tab's folder ("ENOENT … copyfile"). All tabs now write into one shared folder inside the
+  staging folder.
+- **An account's Edge window no longer closes** at the end of an analysis: the last tab is
+  left open. If the window was closed, it is reopened on the account's profile (the
+  Google sign-in is kept there).
+
 # Trieur Photo 1.3.6
 
 **Français**

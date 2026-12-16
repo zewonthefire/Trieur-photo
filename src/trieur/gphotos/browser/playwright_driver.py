@@ -14,12 +14,16 @@ import os
 import re
 import shutil
 import subprocess
+import tempfile
+import threading
 import time
 import urllib.request
 from collections.abc import Callable
+from functools import partial
 from pathlib import Path
 from typing import Any
 
+from trieur.core import paths
 from trieur.core.config import data_dir
 from trieur.gphotos import staging
 from trieur.gphotos.browser.driver import DriverStop, StopKind
@@ -77,6 +81,28 @@ def debugging_ready(port: int, timeout_s: float = 2.0) -> bool:
         return False
 
 
+_LAUNCH_LOCK = threading.Lock()
+# Held while a connection attaches (Playwright then points the browser's downloads to its
+# own folder) and while a download starts, so that no download begins in another
+# connection's folder, which that connection deletes when it closes.
+_DOWNLOAD_LOCK = threading.Lock()
+
+
+def ensure_browser(channel: str, account_key: str, port: int, wait_s: float = 25.0) -> None:
+    """Reopen the account's browser if it was closed, on its own profile (the login is
+    kept there); several tabs of one analysis may ask at once, only one launches."""
+    with _LAUNCH_LOCK:
+        if debugging_ready(port) or not profile_dir(account_key).is_dir():
+            return
+        launch_for_login(channel, account_key, port)
+        end = time.monotonic() + wait_s
+        while time.monotonic() < end:
+            if debugging_ready(port, 1.0):
+                time.sleep(2)  # let the window restore its tabs
+                return
+            time.sleep(0.5)
+
+
 # Scrolls the tallest scrollable element (the photo grid) by most of its height.
 _SCROLL_JS = """() => {
   const all = Array.from(document.querySelectorAll('div, main, c-wiz'));
@@ -90,9 +116,34 @@ _SCROLL_JS = """() => {
 }"""
 
 
+_DOWNLOAD_ID = re.compile(r"playwright-artifacts-[^\\/]+[\\/]([0-9a-fA-F-]{36})")
+
+
+def share_downloads(browser: Any) -> None:
+    """Every Playwright connection to one browser resets where it saves downloads, so
+    tabs driven by several connections lose each other's files. All of them write into
+    one folder instead, inside the guarded staging root."""
+    try:
+        cdp = browser.new_browser_cdp_session()
+        cdp.send("Browser.setDownloadBehavior", {
+            "behavior": "allowAndName", "downloadPath": str(staging.downloads_dir()),
+            "eventsEnabled": True})
+    except Exception:  # noqa: BLE001 - older browser: Playwright's own handling stays
+        pass
+
+
+def _download_copies(download_id: str) -> list[Path]:
+    """Where a download may have landed: the shared folder, or the private folder of
+    another connection that reset the browser's download path just before."""
+    found = [staging.downloads_dir() / download_id]
+    found += sorted(Path(tempfile.gettempdir()).glob(f"playwright-artifacts-*/{download_id}"))
+    return found
+
+
 class PlaywrightPage:
-    def __init__(self, page: Any):
+    def __init__(self, page: Any, browser: Any = None):
         self._p = page
+        self._browser = browser
 
     @property
     def url(self) -> str:
@@ -134,11 +185,22 @@ class PlaywrightPage:
         return out
 
     def download(self, trigger: Callable[[], None], target_dir: Path) -> Path:
-        with self._p.expect_download(timeout=120000) as info:
-            trigger()
-        dl = info.value
-        target = target_dir / (dl.suggested_filename or "original")
-        dl.save_as(str(target))
+        with _DOWNLOAD_LOCK:
+            if self._browser is not None:
+                share_downloads(self._browser)
+            with self._p.expect_download(timeout=120000) as info:
+                trigger()
+            dl = info.value
+        target = target_dir / paths.safe_component(dl.suggested_filename or "original")
+        try:
+            dl.save_as(str(target))
+        except Exception as exc:
+            # the browser wrote it elsewhere (see share_downloads), named by its id,
+            # which the error message carries
+            m = _DOWNLOAD_ID.search(str(exc))
+            if m is None:
+                raise
+            staging.take_download(partial(_download_copies, m.group(1)), target)
         return target
 
     def wait(self, ms: int) -> None:
@@ -198,22 +260,27 @@ class PlaywrightSession:
 
         self._pw = sync_playwright().start()
         try:
-            self._browser = self._pw.chromium.connect_over_cdp(f"http://127.0.0.1:{port}")
-            contexts = self._browser.contexts
-            if not contexts:
-                raise DriverStop(StopKind.UNAVAILABLE, "aucune fenêtre de navigateur")
-            self._page = contexts[0].new_page()
+            with _DOWNLOAD_LOCK:
+                self._browser = self._pw.chromium.connect_over_cdp(f"http://127.0.0.1:{port}")
+                contexts = self._browser.contexts
+                if not contexts:
+                    raise DriverStop(StopKind.UNAVAILABLE, "aucune fenêtre de navigateur")
+                self._page = contexts[0].new_page()
+                share_downloads(self._browser)
         except Exception:
             self._pw.stop()
             raise
         self._page.goto("https://photos.google.com/", wait_until="domcontentloaded")
         time.sleep(2)
-        self.driver = GooglePhotosDriver(PlaywrightPage(self._page), selector_set(lang),
-                                         staging.new_dir, staging.remove_tree)
+        self.driver = GooglePhotosDriver(PlaywrightPage(self._page, self._browser),
+                                         selector_set(lang), staging.new_dir,
+                                         staging.remove_tree)
 
     def close(self) -> None:
         try:
-            self._page.close()
+            # closing the last tab would close the whole browser window: leave it open
+            if len(self._page.context.pages) > 1:
+                self._page.close()
         finally:
             self._pw.stop()  # detaches; the user's browser window stays open
 

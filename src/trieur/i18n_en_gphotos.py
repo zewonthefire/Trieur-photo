@@ -709,4 +709,5 @@ EN_GPHOTOS: dict[str, str] = {
     'Fils de lecture par disque SSD': 'Reading threads per SSD',
     'Fils de lecture par disque dur': 'Reading threads per hard disk',
     'Onglet supplémentaire indisponible : {}': 'Extra tab unavailable: {}',
+    "Téléchargement introuvable : {}": "Download not found: {}",
 }
