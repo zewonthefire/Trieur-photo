@@ -549,10 +549,19 @@ class MainWindow(QMainWindow):
     def _change_space(self) -> None:
         if self.space_combo.currentData() == "gphotos":
             if self.gphotos_space is None:
-                from trieur.gui.gphotos.space import GPhotosSpace
+                try:
+                    from trieur.gui.gphotos.space import GPhotosSpace
 
-                self.gphotos_space = GPhotosSpace(self.engine, self.config,
-                                                  other_busy=lambda: self.runner.busy)
+                    self.gphotos_space = GPhotosSpace(self.engine, self.config,
+                                                      other_busy=lambda: self.runner.busy)
+                except Exception as exc:
+                    import logging
+
+                    logging.getLogger(__name__).exception("Google Photos workspace")
+                    QMessageBox.warning(self, APP_NAME, tr("L'espace Google Photos n'a pas pu "
+                                                           "s'ouvrir : {}").format(exc))
+                    self.space_combo.setCurrentIndex(0)
+                    return
                 self.stack.addWidget(self.gphotos_space)
             self.stack.setCurrentWidget(self.gphotos_space)
         else:

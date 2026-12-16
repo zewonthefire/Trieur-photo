@@ -246,6 +246,7 @@ EN_GPHOTOS: dict[str, str] = {
     'Source Takeout introuvable ou illisible : {}': 'Takeout source not found or unreadable: {}',
     # ---------------------------------------------------------------- interface
     'Espace :': 'Workspace:',
+    "L'espace Google Photos n'a pas pu s'ouvrir : {}": 'The Google Photos workspace could not open: {}',
     'Tri des photos': 'Photo sorting',
     'Nettoyage Google Photos': 'Google Photos cleanup',
     '1. Sources': '1. Sources',
