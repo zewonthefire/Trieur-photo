@@ -68,7 +68,7 @@ artefact ; un tag `v*` lance `Release`, qui crée une release GitHub avec l'arch
 
 ### Construction depuis Linux (Wine)
 
-Les versions 1.0.0 et 1.1.0 ont été construites ainsi, faute de machine Windows :
+Les versions 1.0.0, 1.1.0 et 1.2.0 ont été construites ainsi, faute de machine Windows :
 
 - Wine 9 ; Python 3.12.10 Windows officiel (paquet NuGet `python`) ; roues Windows
   installées hors ligne (`pip download --platform win_amd64`).
@@ -81,6 +81,12 @@ Les versions 1.0.0 et 1.1.0 ont été construites ainsi, faute de machine Window
 - Wine n'a pas `CopyFile2` : pour les tests uniquement, `_winapi.CopyFile2` est retiré
   avant de lancer pytest (seuls les générateurs de jeux de test utilisent `shutil.copy2`).
 - Lancer Wine avec la sortie dans un tube (`2>&1 | cat`), pas vers un fichier.
+- 1.2.0 : NumPy appelle `crealf`, absente de l'`ucrtbase` de Wine 9. Pour la construction
+  et les tests seulement, l'`ucrtbase.dll` de Microsoft (paquet NuGet
+  `Microsoft.NETCore.App.Runtime.win-x64` 3.1) est placée dans `system32` du préfixe avec
+  `DllOverrides ucrtbase=native,builtin`. Elle n'est pas livrée (DLL système).
+- Le pilote Node de Playwright ne démarre pas sous Wine (`EBADF`) : le pilotage du
+  navigateur est testé sur la fausse page Google Photos, et sur un vrai Windows par la CI.
 
 ## Module Google Photos (1.2.0)
 

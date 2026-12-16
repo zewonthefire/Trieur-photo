@@ -5,6 +5,8 @@ from __future__ import annotations
 import os
 from pathlib import Path
 
+import pytest
+
 from tests.gphotos import synth
 from tests.gphotos.conftest import disk, make_cfg
 from trieur.gphotos.devices import FakeResolver, PosixResolver, independent_count, share_server
@@ -89,6 +91,7 @@ def test_shares_of_one_server_are_one_device() -> None:
     assert share_server("C:\\x") is None
 
 
+@pytest.mark.skipif(os.name == "nt", reason="POSIX resolver")
 def test_posix_resolver_never_raises(tmp_path: Path) -> None:
     info = PosixResolver().resolve(str(tmp_path))
     assert isinstance(info, DeviceInfo)
