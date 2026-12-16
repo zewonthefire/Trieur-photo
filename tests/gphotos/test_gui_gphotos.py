@@ -148,3 +148,14 @@ def test_results_export_csv(qtbot, space, tmp_path: Path) -> None:  # type: igno
     n = g.export_results(s.results.current_query(), tmp_path / "out" / "r.csv")
     text = (tmp_path / "out" / "r.csv").read_text(encoding="utf-8-sig")
     assert n == 6 and text.count("\n") == 7 and "anne@example.com" in text
+
+
+def test_task_results_are_handled_in_the_gui_thread(qtbot, space) -> None:  # type: ignore[no-untyped-def]
+    import threading
+
+    s, _g, _acc = space
+    seen = []
+    s._run("probe", lambda _t, _s: 42, lambda r: seen.append((r, threading.current_thread())))
+    idle(qtbot, s)
+    qtbot.waitUntil(lambda: bool(seen), timeout=5000)
+    assert seen == [(42, threading.main_thread())]

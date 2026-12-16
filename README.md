@@ -47,6 +47,7 @@ It is built for collections of hundreds of thousands of files that must not be d
 - [Supported formats](#supported-formats)
 - [Reports](#reports)
 - [Where is my data?](#where-is-my-data)
+- [Google Photos safe cleanup](#google-photos-safe-cleanup-new-in-120)
 - [Command line](#command-line)
 - [Troubleshooting](#troubleshooting)
 - [Building from source](#building-from-source)
@@ -290,9 +291,37 @@ In `%LOCALAPPDATA%\TrieurPhoto`:
 | Reports and manifest of each run | `reports\<run id>\rapport.csv`, `rapport.html`, `manifest.jsonl` |
 | Empty-folder clean-up logs | `reports\dossiers-vides-<date>.txt` |
 | Technical log | `logs\trieur.log` |
+| Google Photos module: settings, reports, browser profiles | `gphotos.json`, `reports\gphotos\<account>\`, `gphotos\` |
 
 Deleting this folder resets the application without touching your photos.
 `--data-dir` (command line) uses another folder.
+
+## Google Photos safe cleanup (new in 1.2.0)
+
+Frees Google Photos space by moving to the Google Photos **trash** only the photos and
+videos that have an identical copy on your own drives. Switch to it with
+**Workspace: Google Photos cleanup** at the top of the window. Five tabs:
+
+1. **Sources**: local folders (permanent library or transit), Google accounts (address
+   only, never a password) and each account's Google Takeout exports (ZIP files are read
+   without extraction), backup policy (default: two verified copies on two separate
+   physical drives).
+2. **Dashboard**: *Run the analysis* imports, indexes, compares and makes one dry run per
+   account. It changes nothing.
+3. **Results**: every cloud item with its colour (green = exact copy, all checks passed;
+   orange = manual review; red = local backup missing; grey = excluded; blue = pending),
+   filters, preview and the reason for each refusal.
+4. **Manual review**: exported and local versions side by side, synchronised zoom,
+   metadata differences.
+5. **Cleanup**: open each dry-run report, approve it (typed phrase, account check, phone
+   auto-backup turned off), open the sign-in browser (Edge or Chrome on a dedicated
+   profile: **you** sign in), then start. Several accounts run at the same time. The
+   first campaign stops after a pilot batch of 5 items for you to check.
+
+Only exact binary copies (level 1, SHA-256) are ever moved automatically, and only after
+re-hashing the local copies and the original downloaded from Google Photos. The
+application never empties the trash, never deletes permanently and never touches your
+local files. Full guide (French): [docs/gphotos.md](docs/gphotos.md).
 
 ## Command line
 
@@ -309,6 +338,7 @@ trieur-cli.exe cleanup --source C:\Photos --dest C:\Photos_sorted [--yes]
 trieur-cli.exe report <run_id>
 trieur-cli.exe history
 trieur-cli.exe scan --source C:\Photos
+trieur-cli.exe gphotos analyze      # Google Photos: analysis and dry run only
 ```
 
 | Option | Meaning |
@@ -382,6 +412,7 @@ Technical documents (French):
 - [docs/exigences.md](docs/exigences.md): requirements and where each one is covered
 - [docs/decisions.md](docs/decisions.md): design decisions
 - [docs/developpement.md](docs/developpement.md): architecture, tests, build
+- [docs/gphotos.md](docs/gphotos.md): Google Photos safe cleanup
 - [docs/release-notes.md](docs/release-notes.md): what changed in each version
 
 ## License

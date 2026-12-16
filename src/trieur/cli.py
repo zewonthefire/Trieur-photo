@@ -3,6 +3,7 @@
     trieur preview --source D:\\photos --dest D:\\tri
     trieur execute RUN_ID --mode copy --yes
     trieur resume RUN_ID | trieur undo RUN_ID | trieur history | trieur report RUN_ID
+    trieur gphotos import|analyze|dry-run|status|audit   (Google Photos: read-only)
 """
 
 from __future__ import annotations
@@ -129,6 +130,14 @@ def build_parser() -> argparse.ArgumentParser:
                         "(desktop.ini, Thumbs.db… ignorés)")
     cfg_args(sp)
     sp.add_argument("--yes", action="store_true", help="supprimer (sinon : liste seulement)")
+    sp = sub.add_parser("gphotos", help="nettoyage Google Photos : analyse et simulation "
+                        "seulement (la mise à la corbeille se fait dans l'interface)")
+    sp.add_argument("action", choices=["import", "analyze", "dry-run", "status", "audit"])
+    sp.add_argument("--gp-config", help="fichier gphotos.json (sinon celui de l'interface)")
+    sp.add_argument("--account", action="append", help="limiter à ce compte (répétable)")
+    sp.add_argument("--basic", action="store_true",
+                    help="analyse rapide : niveau 1 (SHA-256) seulement")
+    sp.add_argument("--out", help="fichier CSV pour « audit »")
     return p
 
 
@@ -222,11 +231,60 @@ def _dispatch(engine: Engine, args: argparse.Namespace, sink: _Printer) -> int:
         for path, why in res.kept:
             print(f"  {path} : {tr(why)}", file=sys.stderr)
         return 0 if not res.kept else 1
+    if args.cmd == "gphotos":
+        return _gphotos(engine, args, sink)
     if args.cmd == "history":
         for r in engine.history():
             print(f"{r.run_id}\t{r.mode.value}\t{r.state.value}\t{r.started}\t{r.totals_json}")
         return 0
     return 2
+
+
+def _gphotos(engine: Engine, args: argparse.Namespace, sink: _Printer) -> int:
+    """Read-only commands of the Google Photos module. There is deliberately no command
+    that touches Google Photos: moving to trash needs the interface and its approval."""
+    from trieur.gphotos.api import GPhotosEngine
+
+    gpe = GPhotosEngine(engine, config_path=Path(args.gp_config) if args.gp_config else None)
+    cfg = gpe.load_config()
+    emails = args.account or None
+    if args.action in ("import", "analyze", "dry-run"):
+        errors, warnings = gpe.validate(cfg)
+        for w in warnings:
+            print(f"  [warning] {tr(w)}", file=sys.stderr)
+        if errors:
+            print(tr("Configuration invalide :") + "\n  " + "\n  ".join(tr(e) for e in errors),
+                  file=sys.stderr)
+            return 2
+    if args.action == "import":
+        res = gpe.import_exports(cfg, sink=sink, emails=emails)
+        for email, r in res.imports.items():
+            print(f"{email}\t" + ("déjà importé" if r.skipped else
+                                   " ".join(f"{k}={v}" for k, v in r.counters.items())))
+        for email, err in res.import_errors.items():
+            print(f"{email}\t{tr(err)}", file=sys.stderr)
+        return 1 if res.import_errors else 0
+    if args.action in ("analyze", "dry-run"):
+        dry = (gpe.analyze(cfg, sink=sink, advanced=not args.basic, emails=emails).dry_runs
+               if args.action == "analyze" else gpe.dry_run(cfg, sink=sink, emails=emails))
+        for dr in dry:
+            print(f"\n{dr.email} : simulation {dr.dryrun_id}")
+            for k, v in dr.stats.items():
+                print(f"  {k:<20} {v}")
+            print(f"  {tr('Rapports :')} {dr.report_dir}")
+        return 0
+    if args.action == "status":
+        dash = gpe.dashboard()
+        for a in dash["accounts"]:
+            print(f"{a['email']}\tsimulation {a['dryrun_id']}\t{a['created']}\t"
+                  f"approved={a['approved']}\teligible={a['stats'].get('eligible', 0)}\t"
+                  f"trashed={a['trashed']}")
+        print(f"coverage={dash['coverage']}%\tprogress={dash['progress']}%")
+        return 0
+    out = Path(args.out or "gphotos-audit.csv")
+    n = gpe.export_audit(out)
+    print(f"{n}\t{out}")
+    return 0
 
 
 def _summary(engine: Engine, run_id: str) -> int:

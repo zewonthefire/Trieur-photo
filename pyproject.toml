@@ -1,6 +1,6 @@
 [project]
 name = "trieur-photo"
-version = "1.1.0"
+version = "1.2.0"
 description = "Trieur de photos et vidéos par date de prise de vue (EXIF, ExifTool), pour Windows"
 readme = "README.md"
 requires-python = ">=3.12"
@@ -9,6 +9,10 @@ authors = [{ name = "A" }]
 dependencies = [
     "PySide6-Essentials>=6.8",
     "tzdata>=2024.1",
+    "Pillow>=11.0",
+    "pillow-heif>=0.21",
+    "numpy>=2.0",
+    "playwright>=1.49",
 ]
 
 [project.optional-dependencies]
@@ -17,8 +21,6 @@ dev = [
     "pytest-qt>=4.4",
     "pytest-cov>=6.0",
     "hypothesis>=6.120",
-    "Pillow>=11.0",
-    "pillow-heif>=0.21",
     "ruff>=0.8",
     "mypy>=1.13",
     "import-linter>=2.1",

@@ -283,14 +283,25 @@ def _import(gp: GPStore, account_id: int, email: str, opened: list[TakeoutSource
                           (item_ids[ck], posixpath.basename(m.folder) or m.folder))
     # preserved metadata: one copy of the JSON per cloud item, per account
     written = 0
+    archived: list[tuple[str, int]] = []
+    made: set[Path] = set()
+
+    def flush() -> None:
+        with gp.tx() as c:
+            c.executemany("UPDATE gp_sidecar SET archived_path=? WHERE json_id=?", archived)
+        archived.clear()
+
     for ck, j in item_json.items():
         target = metadata_copy_path(account_id, ck)
-        target.parent.mkdir(parents=True, exist_ok=True)
+        if target.parent not in made:
+            target.parent.mkdir(parents=True, exist_ok=True)
+            made.add(target.parent)
         target.write_text(j.data.raw, encoding="utf-8")
         written += 1
-        with gp.tx() as c:
-            c.execute("UPDATE gp_sidecar SET archived_path=? WHERE json_id=?",
-                      (str(target), json_ids[j.key]))
+        archived.append((str(target), json_ids[j.key]))
+        if len(archived) >= 1000:
+            flush()
+    flush()
     counters["metadata_copies"] = written
     counters["media_files"] = len(medias)
     counters["json_files"] = len(jsons)

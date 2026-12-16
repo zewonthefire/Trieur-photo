@@ -47,6 +47,7 @@ class GPhotosSpace(QWidget):
         self.sort_config = sort_config
         self.runner = TaskRunner(self)
         self.cfg = self.gpe.load_config()
+        self._on_success: Callable[[Any], None] | None = None
         lay = QVBoxLayout(self)
         lay.setContentsMargins(0, 0, 0, 0)
         self.tabs = QTabWidget()
@@ -154,11 +155,23 @@ class GPhotosSpace(QWidget):
         task.progress.connect(self._on_progress)
         task.phase.connect(self._on_phase)
         task.log.connect(self._on_log)
-        task.succeeded.connect(on_success)
+        # Bound methods of this widget, never lambdas: Qt then calls them in the GUI
+        # thread (queued), not in the worker thread that emits the signal.
+        self._on_success = on_success
+        task.succeeded.connect(self._task_succeeded)
         task.failed.connect(self._on_failed)
-        task.cancelled.connect(lambda: self._finish(tr("Opération annulée.")))
+        task.cancelled.connect(self._task_cancelled)
         self.runner.start(task)
         return task
+
+    def _task_succeeded(self, result: object) -> None:
+        callback, self._on_success = self._on_success, None
+        if callback is not None:
+            callback(result)
+
+    def _task_cancelled(self) -> None:
+        self._on_success = None
+        self._finish(tr("Opération annulée."))
 
     def _busy_changed(self, busy: bool) -> None:
         self.progress.setVisible(busy)

@@ -1,3 +1,48 @@
+# Trieur Photo 1.2.0
+
+**Français**
+
+- **Nouvel espace « Nettoyage Google Photos »** (sélecteur en haut de la fenêtre) : met
+  dans la corbeille Google Photos les photos et vidéos déjà sauvegardées à l'identique sur
+  vos disques, pour libérer de l'espace. Guide : `docs/gphotos.md`.
+  - Inventaire par exports Google Takeout (ZIP lus sans extraction), indexation des
+    disques locaux, comparaison sur 5 niveaux (SHA-256, pixels, empreintes perceptuelles,
+    métadonnées), 9 contrôles d'éligibilité, simulation obligatoire avec rapports CSV,
+    JSON et HTML.
+  - **Plusieurs comptes Google** analysés et nettoyés en même temps, chacun avec son
+    navigateur (profil dédié) et ses rapports.
+  - Seules les copies binaires exactes sont traitées automatiquement, après une nouvelle
+    vérification des copies locales et de l'original téléchargé ; lot pilote, lots de 25,
+    500 par jour au plus ; arrêt au moindre écart (mauvais compte, session expirée,
+    vérification de sécurité, interface changée).
+  - Politique de sauvegarde par défaut : deux copies sur deux disques physiques distincts.
+  - Revue manuelle côte à côte, liste de suppression manuelle avec liens, import dans la
+    bibliothèque des photos absentes en local, journal d'audit.
+  - Jamais de vidage de corbeille, jamais de suppression définitive, aucun fichier local
+    modifié, aucun mot de passe demandé.
+- Commande `gphotos` (lecture seule) : `import`, `analyze`, `dry-run`, `status`, `audit`.
+
+**English**
+
+- **New "Google Photos cleanup" workspace** (selector at the top of the window): moves
+  to the Google Photos trash the photos and videos already backed up identically on your
+  drives, to free space. Guide (French): `docs/gphotos.md`.
+  - Inventory from Google Takeout exports (ZIP files read without extraction), local
+    drive indexing, 5-level comparison (SHA-256, pixels, perceptual hashes, metadata),
+    9 eligibility checks, mandatory dry run with CSV, JSON and HTML reports.
+  - **Several Google accounts** analysed and cleaned at the same time, each with its own
+    browser (dedicated profile) and reports.
+  - Only exact binary copies are processed automatically, after checking the local copies
+    and the downloaded original again; pilot batch, batches of 25, at most 500 a day;
+    stops at the first anomaly (wrong account, expired session, security check, changed
+    interface).
+  - Default backup policy: two copies on two separate physical drives.
+  - Side-by-side manual review, manual deletion list with links, import into the library
+    of photos missing locally, audit log.
+  - Never empties the trash, never deletes permanently, never changes a local file, never
+    asks for a password.
+- `gphotos` command (read-only): `import`, `analyze`, `dry-run`, `status`, `audit`.
+
 # Trieur Photo 1.1.0
 
 **Français**

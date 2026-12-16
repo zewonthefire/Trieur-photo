@@ -49,6 +49,7 @@ surtout pas abîmer :
 - [Formats pris en charge](#formats-pris-en-charge)
 - [Rapports](#rapports)
 - [Où sont mes données ?](#où-sont-mes-données-)
+- [Nettoyage sûr Google Photos](#nettoyage-sûr-google-photos-nouveau-en-120)
 - [Ligne de commande](#ligne-de-commande)
 - [Dépannage](#dépannage)
 - [Construire depuis les sources](#construire-depuis-les-sources)
@@ -311,9 +312,39 @@ Dans `%LOCALAPPDATA%\TrieurPhoto` :
 | Rapports et manifeste de chaque exécution | `reports\<identifiant>\rapport.csv`, `rapport.html`, `manifest.jsonl` |
 | Journaux de nettoyage des dossiers vides | `reports\dossiers-vides-<date>.txt` |
 | Journal technique | `logs\trieur.log` |
+| Module Google Photos : réglages, rapports, profils de navigateur | `gphotos.json`, `reports\gphotos\<compte>\`, `gphotos\` |
 
 Supprimer ce dossier remet l'application à zéro sans toucher à vos photos. En ligne de
 commande, `--data-dir` utilise un autre dossier.
+
+## Nettoyage sûr Google Photos (nouveau en 1.2.0)
+
+Libère de l'espace Google Photos en mettant dans la **corbeille** Google Photos
+uniquement les photos et vidéos dont une copie identique existe sur vos disques. Passez-y
+avec **Espace : Nettoyage Google Photos** en haut de la fenêtre. Cinq onglets :
+
+1. **Sources** : dossiers locaux (bibliothèque permanente ou transit), comptes Google
+   (adresse seulement, jamais de mot de passe) et exports Google Takeout de chaque compte
+   (les ZIP sont lus sans extraction), politique de sauvegarde (par défaut : deux copies
+   vérifiées sur deux disques physiques distincts).
+2. **Tableau de bord** : *Lancer l'analyse* importe, indexe, compare et produit une
+   simulation par compte. Rien n'est modifié.
+3. **Résultats** : chaque élément cloud avec sa couleur (vert = copie exacte, tous les
+   contrôles passés ; orange = revue manuelle ; rouge = sauvegarde locale manquante ;
+   gris = exclu ; bleu = en attente), filtres, aperçu et motif de chaque refus.
+4. **Revue manuelle** : versions exportée et locale côte à côte, zoom synchronisé,
+   différences de métadonnées.
+5. **Nettoyage** : ouvrez le rapport de chaque simulation, approuvez-la (phrase à
+   recopier, compte à confirmer, sauvegarde automatique des téléphones désactivée), ouvrez
+   le navigateur de connexion (Edge ou Chrome sur un profil dédié : c'est **vous** qui
+   vous connectez), puis démarrez. Plusieurs comptes avancent en même temps. La première
+   campagne s'arrête après un lot pilote de 5 éléments, à vérifier.
+
+Seules les copies binaires exactes (niveau 1, SHA-256) sont traitées automatiquement, et
+seulement après un nouveau calcul des empreintes des copies locales et de l'original
+téléchargé depuis Google Photos. L'application ne vide jamais la corbeille, ne supprime
+jamais définitivement et ne touche jamais à vos fichiers locaux. Guide complet :
+[docs/gphotos.md](docs/gphotos.md).
 
 ## Ligne de commande
 
@@ -330,6 +361,7 @@ trieur-cli.exe cleanup --source C:\Photos --dest C:\Photos_sorted [--yes]
 trieur-cli.exe report <run_id>
 trieur-cli.exe history
 trieur-cli.exe scan --source C:\Photos
+trieur-cli.exe gphotos analyze      # Google Photos : analyse et simulation seulement
 ```
 
 | Option | Rôle |
@@ -404,6 +436,7 @@ sous Wine : [docs/developpement.md](docs/developpement.md).
 - [docs/exigences.md](docs/exigences.md) : chaque exigence et où elle est couverte
 - [docs/decisions.md](docs/decisions.md) : décisions de conception
 - [docs/developpement.md](docs/developpement.md) : architecture, tests, construction
+- [docs/gphotos.md](docs/gphotos.md) : nettoyage sûr Google Photos
 - [docs/release-notes.md](docs/release-notes.md) : nouveautés de chaque version
 
 ## Licence

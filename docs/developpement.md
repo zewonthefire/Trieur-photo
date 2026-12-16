@@ -81,3 +81,20 @@ Les versions 1.0.0 et 1.1.0 ont été construites ainsi, faute de machine Window
 - Wine n'a pas `CopyFile2` : pour les tests uniquement, `_winapi.CopyFile2` est retiré
   avant de lancer pytest (seuls les générateurs de jeux de test utilisent `shutil.copy2`).
 - Lancer Wine avec la sortie dans un tube (`2>&1 | cat`), pas vers un fichier.
+
+## Module Google Photos (1.2.0)
+
+- `src/trieur/gphotos/` : moteur sans Qt (Takeout, index local, correspondances,
+  éligibilité, simulation, rapports, automate de mise à la corbeille, pilote navigateur).
+  Point d'entrée unique pour l'interface et la ligne de commande : `gphotos/api.py`
+  (`GPhotosEngine`). Détails et décisions : `docs/gphotos.md`, `docs/decisions.md`
+  (21 à 32).
+- `src/trieur/gui/gphotos/` : les cinq onglets et l'espace qui les réunit. Deux contrats
+  import-linter le gardent séparé (le moteur n'importe ni Qt ni `fsops` ; les écrans ne
+  passent que par l'API publique).
+- Tests : `tests/gphotos/`, dont une fausse page Google Photos (`fake_gphotos.py`) qui
+  rejoue les cas difficiles (session expirée, mauvais compte, CAPTCHA, interface changée,
+  plantage au milieu d'un élément). Aucun test ne se connecte à Google ; un garde-fou
+  coupe le réseau pendant ces tests. Volume : `TRIEUR_GP_SCALE=<éléments>`.
+- Traductions anglaises du module : `src/trieur/i18n_en_gphotos.py`, fusionné dans `EN`.
+

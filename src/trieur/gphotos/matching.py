@@ -125,6 +125,15 @@ def hash_local_files(gp: GPStore, cfg: GPhotosConfig, file_ids: list[int], token
     lost_paths: list[str] = []
     lock = threading.Lock()
     done = 0
+    hashed: list[tuple[Any, ...]] = []
+
+    def flush() -> None:
+        if hashed:
+            with gp.tx() as c:
+                c.executemany("UPDATE gp_local_file SET sha256=?, sha256_at=?, last_verified=?, "
+                              "state=CASE WHEN state='recheck' THEN 'ok' ELSE state END "
+                              "WHERE file_id=? AND size=? AND mtime_ns=?", hashed)
+            hashed.clear()
 
     def work(r: Any) -> tuple[Any, str, str]:
         if r["root_id"] in lost_roots:
@@ -149,11 +158,9 @@ def hash_local_files(gp: GPStore, cfg: GPhotosConfig, file_ids: list[int], token
         with lock:
             done += 1
         if digest:
-            with gp.tx() as c:
-                c.execute("UPDATE gp_local_file SET sha256=?, sha256_at=?, last_verified=?, "
-                          "state=CASE WHEN state='recheck' THEN 'ok' ELSE state END "
-                          "WHERE file_id=? AND size=? AND mtime_ns=?",
-                          (digest, stamp, stamp, r["file_id"], r["size"], r["mtime_ns"]))
+            hashed.append((digest, stamp, stamp, r["file_id"], r["size"], r["mtime_ns"]))
+            if len(hashed) >= 500:
+                flush()
         elif err and err != "lost":
             root = gp.one("SELECT path FROM gp_library_root WHERE root_id=?", (r["root_id"],))
             from trieur.gphotos.indexer import root_accessible
@@ -173,19 +180,22 @@ def hash_local_files(gp: GPStore, cfg: GPhotosConfig, file_ids: list[int], token
                 sink(LogEvent("warning", f"Fichier local illisible : {err}", r["path"]))
         progress.advance(1, int(r["size"]), current=r["path"])
 
-    with ThreadPoolExecutor(max_workers=total_workers, thread_name_prefix="gp-hash") as ex:
-        pending: set[Future[tuple[Any, str, str]]] = set()
-        for r in rows:
-            token.checkpoint()
-            pending.add(ex.submit(work, r))
-            if len(pending) >= total_workers * 4:
-                finished, pending = wait(pending, return_when=FIRST_COMPLETED)
+    try:
+        with ThreadPoolExecutor(max_workers=total_workers, thread_name_prefix="gp-hash") as ex:
+            pending: set[Future[tuple[Any, str, str]]] = set()
+            for r in rows:
+                token.checkpoint()
+                pending.add(ex.submit(work, r))
+                if len(pending) >= total_workers * 4:
+                    finished, pending = wait(pending, return_when=FIRST_COMPLETED)
+                    for f in finished:
+                        handle(f)
+            while pending:
+                finished, pending = wait(pending, timeout=0.5, return_when=FIRST_COMPLETED)
                 for f in finished:
                     handle(f)
-        while pending:
-            finished, pending = wait(pending, timeout=0.5, return_when=FIRST_COMPLETED)
-            for f in finished:
-                handle(f)
+    finally:
+        flush()  # hashes already computed are kept, even on cancel
     return done, lost_paths
 
 
@@ -202,23 +212,35 @@ def hash_export_files(gp: GPStore, sources: SourceCache, export_ids: list[int],
                         bytes_total=sum(int(r["size"]) for r in rows))
     n = 0
     seen: dict[tuple[int, str], str] = {}
-    for r in rows:
-        token.checkpoint()
-        key = (int(r["archive_id"]), r["inner_path"])
-        digest = seen.get(key)
-        if digest is None:
-            try:
-                digest = sources.get(int(r["archive_id"])).sha256(r["inner_path"])
-            except (OSError, TakeoutError, ValueError) as exc:
-                sink(LogEvent("warning", f"Entrée Takeout illisible : {exc}", r["inner_path"]))
-                progress.advance(1, int(r["size"]))
-                continue
-            seen[key] = digest
-        with gp.tx() as c:
-            c.execute("UPDATE gp_export_file SET sha256=? WHERE export_id=?",
-                      (digest, r["export_id"]))
-        n += 1
-        progress.advance(1, int(r["size"]), current=r["inner_path"])
+    batch: list[tuple[str, int]] = []
+
+    def flush() -> None:
+        if batch:
+            with gp.tx() as c:
+                c.executemany("UPDATE gp_export_file SET sha256=? WHERE export_id=?", batch)
+            batch.clear()
+
+    try:
+        for r in rows:
+            token.checkpoint()
+            key = (int(r["archive_id"]), r["inner_path"])
+            digest = seen.get(key)
+            if digest is None:
+                try:
+                    digest = sources.get(int(r["archive_id"])).sha256(r["inner_path"])
+                except (OSError, TakeoutError, ValueError) as exc:
+                    sink(LogEvent("warning", f"Entrée Takeout illisible : {exc}",
+                                  r["inner_path"]))
+                    progress.advance(1, int(r["size"]))
+                    continue
+                seen[key] = digest
+            batch.append((digest, int(r["export_id"])))
+            if len(batch) >= 500:
+                flush()
+            n += 1
+            progress.advance(1, int(r["size"]), current=r["inner_path"])
+    finally:
+        flush()
     return n
 
 
@@ -248,7 +270,7 @@ def run_level1(gp: GPStore, cfg: GPhotosConfig, sources: SourceCache, token: Con
         c.execute(
             f"INSERT OR IGNORE INTO gp_match(export_id,file_id,level,score,detail) "
             f"SELECT e.export_id, l.file_id, 1, 1.0, 'sha256' FROM gp_export_file e "
-            f"JOIN gp_local_file l ON l.sha256=e.sha256 AND l.size=e.size "
+            f"JOIN gp_local_file l ON l.sha256=e.sha256 AND +l.size=+e.size "
             f"WHERE e.sha256<>'' AND {_current_present('e')} AND {_counted_local('l')}")
 
 
