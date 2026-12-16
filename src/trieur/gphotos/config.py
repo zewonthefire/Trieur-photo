@@ -27,7 +27,8 @@ DEFAULT_EDITED_SUFFIXES: tuple[str, ...] = (
 _FINGERPRINT_FIELDS = (
     "local_roots", "excluded_dirs", "excluded_extensions", "min_date", "max_date",
     "backup_policy", "custom_copies", "attested_independent", "phash_threshold",
-    "dhash_threshold", "ahash_threshold", "edited_suffixes",
+    "dhash_threshold", "ahash_threshold", "edited_suffixes", "similar_cleanup",
+    "similar_min_score",
 )
 
 
@@ -77,6 +78,10 @@ class GPhotosConfig:
     custom_copies: int = 2
     attested_independent: list[str] = field(default_factory=list)  # network device ids
     phash_threshold: int = 6
+    # opt-in: a photo whose local copy looks the same (at least similar_min_score) and is
+    # of equal or better quality may go to the trash like an exact copy
+    similar_cleanup: bool = False
+    similar_min_score: float = 0.99
     dhash_threshold: int = 8
     ahash_threshold: int = 8
     edited_suffixes: list[str] = field(default_factory=lambda: list(DEFAULT_EDITED_SUFFIXES))
@@ -120,6 +125,8 @@ class GPhotosConfig:
         self.direct_max_downloads = max(1, int(self.direct_max_downloads))
         self.direct_date_tolerance_s = max(0, int(self.direct_date_tolerance_s))
         self.direct_workers = min(6, max(1, int(self.direct_workers)))
+        self.similar_cleanup = bool(self.similar_cleanup)
+        self.similar_min_score = min(1.0, max(0.97, float(self.similar_min_score)))
         self.direct_quick_crawl = bool(self.direct_quick_crawl)
         self.direct_quick_known = max(50, int(self.direct_quick_known))
         self.direct_full_crawl_days = max(1, int(self.direct_full_crawl_days))

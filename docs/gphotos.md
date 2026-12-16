@@ -132,15 +132,35 @@ compteurs `(1)` et les versions « -modifié » sont gérés.
 
 | Niveau | Méthode | Couleur possible | Automatisable |
 |---|---|---|---|
-| 1 | Copie binaire exacte (SHA-256) | vert | **oui, seul niveau** |
-| 2 | Contenu visuel identique (pixels décodés, rotation EXIF appliquée) | orange | non |
-| 3 | Correspondance probable (empreintes perceptuelles pHash, dHash, aHash ; images échantillonnées pour les vidéos avec ffmpeg) | orange | non |
+| 1 | Copie binaire exacte (SHA-256) | vert | **oui** |
+| 2 | Contenu visuel identique (pixels décodés, rotation EXIF appliquée) | orange | seulement avec l'option *Photos quasi identiques* |
+| 3 | Correspondance probable (empreintes perceptuelles pHash, dHash, aHash ; images échantillonnées pour les vidéos avec ffmpeg) | orange | seulement avec l'option *Photos quasi identiques* (photos, 99 % et plus) |
 | 4 | Candidat (métadonnées : date, dimensions, appareil, GPS, durée) | orange | non |
 | 5 | Aucune correspondance | rouge | non |
 
-Les niveaux 2 à 4 ne sont **jamais** mis à la corbeille par l'automate : si vous les
-approuvez en revue, ils rejoignent la liste de *suppression manuelle* (lien direct vers
-l'élément), que vous traitez vous-même.
+Par défaut, les niveaux 2 à 4 ne sont **jamais** mis à la corbeille par l'automate : si
+vous les approuvez en revue, ils rejoignent la liste de *suppression manuelle* (lien
+direct vers l'élément), que vous traitez vous-même.
+
+### Photos quasi identiques : garder la meilleure qualité (option, 1.3.9)
+
+Groupe *Photos quasi identiques* de *Sources*, **désactivé par défaut**. Une fois coché,
+une photo de Google peut aussi aller à la corbeille quand sa copie locale est la même
+image et qu'elle est au moins aussi bonne :
+
+- même image : pixels identiques (niveau 2), ou ressemblance perceptuelle d'au moins
+  99 % (réglable de 97 à 100 %) avec la **même seconde de prise de vue** et le **même nom
+  de fichier** (niveau 3) ; photos seulement, jamais les vidéos ;
+- au moins aussi bonne : autant de pixels ou plus, et à taille égale autant d'octets ou
+  plus (moins compressée).
+
+Si c'est la version Google qui est meilleure (plus grande ou moins compressée), elle est
+**gardée** et signalée « meilleure version sur Google ». Tous les autres garde-fous
+restent : copies en bibliothèque permanente selon la politique de sauvegarde, simulation
+et approbation, lot pilote, copie locale rehachée juste avant la corbeille (comparée à
+son propre SHA-256 noté à l'analyse), original Google retéléchargé et comparé à
+l'inventaire. Les fichiers locaux ne sont jamais modifiés. Activez l'option puis relancez
+une analyse : les copies locales concernées sont alors hachées.
 
 ### Les 9 contrôles d'éligibilité
 
@@ -205,7 +225,8 @@ nouvelle simulation est exigée.
    6. clôture et rapport.
 3. **Lot pilote** : la première campagne d'un compte s'arrête après 5 éléments. Ouvrez la
    corbeille Google Photos, vérifiez, puis cliquez *J'ai vérifié le lot pilote*.
-4. Rythme prudent : lots de 25, 10 s entre éléments, 500 par jour au plus.
+4. Rythme prudent : lots de 25, 10 s entre éléments, 500 par jour au plus. La pause et
+   le maximum par jour se règlent dans *Sources* > *Vitesse*.
 5. Arrêt immédiat du compte concerné (les autres continuent) si : le compte actif n'est
    pas le bon, la session a expiré, Google demande une vérification de sécurité ou un
    CAPTCHA, l'interface a changé, une boîte de dialogue imprévue apparaît, le hachage

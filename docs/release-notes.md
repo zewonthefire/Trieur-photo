@@ -1,3 +1,27 @@
+# Trieur Photo 1.3.9
+
+**Français**
+
+- **Photos quasi identiques** (option de *Sources*, désactivée par défaut) : une photo de
+  Google qui ressemble à 99 % ou plus à sa copie locale (même seconde de prise de vue,
+  même nom) ou qui a les mêmes pixels peut aller à la corbeille si la copie locale est de
+  qualité égale ou supérieure. Si la version Google est meilleure, elle est gardée. Tous
+  les autres garde-fous restent.
+- Nouvelles lignes du tableau de bord : « Dont photos quasi identiques » et « Meilleure
+  version sur Google (gardée) ».
+- Rythme du nettoyage réglable dans *Sources* > *Vitesse* : maximum par jour et pause
+  entre deux mises à la corbeille.
+
+**English**
+
+- **Near-identical photos** (option in *Sources*, off by default): a Google photo that
+  looks 99 % or more like its local copy (same capture second, same name), or has the
+  same pixels, may go to the trash if the local copy has equal or better quality. If
+  Google's version is better, it is kept. Every other safeguard remains.
+- New dashboard lines: "Of which near-identical photos" and "Better version in Google
+  (kept)".
+- Cleanup pace in *Sources* > *Speed*: daily maximum and pause between two moves to trash.
+
 # Trieur Photo 1.3.8
 
 **Français**

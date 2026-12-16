@@ -651,6 +651,13 @@ def run_matching(gp: GPStore, cfg: GPhotosConfig, token: ControlToken | None = N
                 ffmpeg = shutil.which("ffmpeg")
             run_advanced(gp, cfg, sources, reader_factory, token, sink, res, ffmpeg)
             flag_divergent_dates(gp)
+            # local copies of near-identical photos get their own SHA-256, which the
+            # cleanup re-checks right before the trash (only used if similar_cleanup is on)
+            todo = [int(r[0]) for r in gp.all(
+                "SELECT DISTINCT l.file_id FROM gp_match m JOIN gp_local_file l ON "
+                "l.file_id=m.file_id WHERE m.level IN (2,3) AND l.sha256=''")]
+            if todo and cfg.similar_cleanup:
+                hash_local_files(gp, cfg, todo, token, sink)
     finally:
         sources.close()
     for lvl, n in gp.all("SELECT level, COUNT(DISTINCT export_id) FROM gp_match GROUP BY level"):

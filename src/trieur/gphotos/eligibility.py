@@ -6,8 +6,16 @@ established, makes it ineligible with a displayed reason. Checks 3 (fresh re-has
 and 6 (independent cloud verification) only happen during the real cleanup; a dry run
 shows them as pending.
 
-Only :data:`MatchLevel.EXACT` is ever accepted: a manual decision on a level 2, 3 or 4
-match cannot make an item automatable (see :func:`assert_automatable`).
+Only :data:`MatchLevel.EXACT` is accepted by default: a manual decision on a level 2, 3
+or 4 match cannot make an item automatable (see :func:`assert_automatable`).
+
+One opt-in exception (``similar_cleanup``, off by default): a photo whose local copy is
+the same picture (identical pixels, or perceptual score of at least
+``similar_min_score`` with the same capture second and the same file name) AND of equal
+or better quality (as many pixels or more; as many bytes or more at equal size). Every
+other check still applies to that local copy (permanent library, readable, backup
+policy, re-hashed against its own SHA-256 right before the trash), and the cloud
+original is still downloaded again and compared with the inventory (check 6).
 """
 
 from __future__ import annotations
@@ -46,9 +54,13 @@ class NotAutomatable(Exception):
     """Raised when anything but an exact binary match reaches the automated path."""
 
 
-def assert_automatable(level: MatchLevel | int) -> None:
-    if not isinstance(level, MatchLevel) or level is not MatchLevel.EXACT:
-        raise NotAutomatable(f"niveau {int(level)} : jamais automatisable")
+def assert_automatable(level: MatchLevel | int, similar_proof: bool = False) -> None:
+    if isinstance(level, MatchLevel) and level is MatchLevel.EXACT:
+        return
+    if similar_proof and isinstance(level, MatchLevel) and level in (
+            MatchLevel.PIXELS, MatchLevel.PERCEPTUAL):
+        return
+    raise NotAutomatable(f"niveau {int(level)} : jamais automatisable")
 
 
 @dataclass
@@ -66,6 +78,20 @@ class LocalCopy:
 
 
 @dataclass
+class SimilarCopy:
+    """A level 2 or 3 match, with what tells whether the local copy is as good."""
+
+    copy: LocalCopy
+    level: MatchLevel
+    score: float
+    ext: str
+    width: int
+    height: int
+    exif_date: str
+    name: str
+
+
+@dataclass
 class ExportFileView:
     export_id: int
     name: str
@@ -75,6 +101,17 @@ class ExportFileView:
     sha256: str
     best_level: MatchLevel
     copies: list[LocalCopy] = field(default_factory=list)  # level 1 matches
+    ext: str = ""
+    width: int = 0
+    height: int = 0
+    exif_date: str = ""
+    similar: list[SimilarCopy] = field(default_factory=list)  # level 2 and 3 matches
+    similar_proof: bool = False  # copies are similar ones of equal or better quality
+    cloud_better: bool = False  # a near-identical local copy exists, Google's is better
+
+    @property
+    def proven(self) -> bool:
+        return self.best_level is MatchLevel.EXACT or self.similar_proof
 
 
 @dataclass
@@ -172,14 +209,16 @@ def load_items(gp: GPStore, account_id: int | None = None,
             continue
         fv = ExportFileView(int(r["export_id"]), r["name"], FileRole(r["role"]),
                             AssocState(r["assoc_state"]), int(r["size"]), r["sha256"],
-                            MatchLevel(int(r["best"])) if r["best"] else MatchLevel.NONE)
+                            MatchLevel(int(r["best"])) if r["best"] else MatchLevel.NONE,
+                            ext=r["ext"], width=int(r["width"] or 0),
+                            height=int(r["height"] or 0), exif_date=r["exif_date"] or "")
         files[fv.export_id] = fv
         iv.files.append(fv)
     devices = {r["device_id"]: r for r in gp.all("SELECT * FROM gp_device")}
-    for r in gp.all("SELECT m.export_id, l.*, rt.role AS root_role, rt.validated AS "
-                    "root_validated, rt.state AS root_state FROM gp_match m JOIN gp_local_file l "
-                    "ON l.file_id=m.file_id JOIN gp_library_root rt ON rt.root_id=l.root_id "
-                    "WHERE m.level=1"):
+    for r in gp.all("SELECT m.export_id, m.level AS mlevel, m.score AS mscore, l.*, "
+                    "rt.role AS root_role, rt.validated AS root_validated, rt.state AS "
+                    "root_state FROM gp_match m JOIN gp_local_file l ON l.file_id=m.file_id "
+                    "JOIN gp_library_root rt ON rt.root_id=l.root_id WHERE m.level IN (1,2,3)"):
         fcopy = files.get(int(r["export_id"]))
         if fcopy is None:
             continue
@@ -188,11 +227,45 @@ def load_items(gp: GPStore, account_id: int | None = None,
                           model=d["model"] if d else "", bus=d["bus"] if d else "",
                           verified=bool(d["verified"]) if d else False,
                           detail=d["detail"] if d else "")
-        fcopy.copies.append(LocalCopy(int(r["file_id"]), r["path"], int(r["size"]),
-                                   int(r["mtime_ns"]), r["sha256"], r["root_role"],
-                                   r["root_validated"], r["root_state"], info,
-                                   bool(r["offline"])))
+        local = LocalCopy(int(r["file_id"]), r["path"], int(r["size"]), int(r["mtime_ns"]),
+                          r["sha256"], r["root_role"], r["root_validated"], r["root_state"],
+                          info, bool(r["offline"]))
+        if int(r["mlevel"]) == 1:
+            fcopy.copies.append(local)
+        else:
+            fcopy.similar.append(SimilarCopy(local, MatchLevel(int(r["mlevel"])),
+                                             float(r["mscore"] or 0), r["ext"],
+                                             int(r["width"] or 0), int(r["height"] or 0),
+                                             r["exif_date"] or "", r["name"]))
     return list(items.values())
+
+
+GOOGLE_BETTER = ("la version Google est plus grande", "la version Google est moins compressée")
+
+
+def similar_reason(cfg: GPhotosConfig, f: ExportFileView, s: SimilarCopy) -> str:
+    """Why a near-identical local copy cannot stand for the cloud file ("" when it can)."""
+    from trieur.gphotos import imaging
+
+    if not (imaging.decodable(f.ext) and imaging.decodable(s.ext)):
+        return "pas une photo"
+    if not s.copy.sha256:
+        return "copie locale non hachée"
+    if s.level is MatchLevel.PERCEPTUAL:
+        if s.score < cfg.similar_min_score:
+            return f"ressemblance {s.score:.1%} sous {cfg.similar_min_score:.0%}"
+        if not f.exif_date or f.exif_date != s.exif_date:
+            return "date de prise de vue différente"
+        if paths.split_name(f.name)[0].casefold() != paths.split_name(s.name)[0].casefold():
+            return "nom de fichier différent"
+    if not (f.width and f.height and s.width and s.height):
+        return "dimensions inconnues"
+    cloud_px, local_px = f.width * f.height, s.width * s.height
+    if local_px < cloud_px:
+        return GOOGLE_BETTER[0]
+    if s.level is MatchLevel.PERCEPTUAL and local_px == cloud_px and s.copy.size < f.size:
+        return GOOGLE_BETTER[1]
+    return ""
 
 
 def _in_range(cfg: GPhotosConfig, taken_ts: int | None) -> bool:
@@ -255,8 +328,22 @@ class Evaluator:
             ok.append(c)
         return ok, why
 
+    def prepare(self, item: ItemView) -> None:
+        """Near-identical local copies of equal or better quality stand for a cloud photo
+        only when ``similar_cleanup`` is on (idempotent)."""
+        for f in item.files:
+            if f.best_level is MatchLevel.EXACT or f.similar_proof or not f.similar:
+                continue
+            reasons = [similar_reason(self.cfg, f, s) for s in f.similar]
+            f.cloud_better = any(r in GOOGLE_BETTER for r in reasons)
+            good = [s.copy for s, r in zip(f.similar, reasons, strict=True) if not r]
+            if self.cfg.similar_cleanup and good:
+                f.copies = good
+                f.similar_proof = True
+
     def evaluate(self, item: ItemView, live: bool = False) -> ItemEvaluation:
         """Dry-run evaluation (live=False: checks 3 and 6 are pending)."""
+        self.prepare(item)
         el = Eligibility(item.item_id)
         add = el.outcomes.append
         level = item.level
@@ -272,7 +359,10 @@ class Evaluator:
                              f"pas de copie exacte en bibliothèque permanente : "
                              f"{', '.join(missing[:5])}"))
         else:
-            add(CheckOutcome(Check.EXACT_COPY, CheckResult.PASS))
+            similar = [f.name for f in files if f.similar_proof]
+            add(CheckOutcome(Check.EXACT_COPY, CheckResult.PASS,
+                             f"photo identique à l'œil, de qualité égale ou supérieure en "
+                             f"local : {', '.join(similar[:5])}" if similar else ""))
         # 2. accessible, 4. not temporary, 9. backup policy
         access_fail: list[str] = []
         temp_fail: list[str] = []
@@ -348,9 +438,13 @@ class Evaluator:
         if item.decision in (Decision.EXCLUDE, Decision.PROTECT, Decision.IMPORT):
             el.outcomes.append(CheckOutcome(Check.NO_AMBIGUITY, CheckResult.FAIL,
                                             f"décision manuelle : {item.decision}"))
-        if level is not MatchLevel.EXACT:
+        if not files or not all(f.proven for f in files):
             el.outcomes.append(CheckOutcome(Check.EXACT_COPY, CheckResult.FAIL,
                                             f"niveau {int(level)} : revue manuelle"))
+            if any(f.cloud_better for f in files):
+                el.outcomes.append(CheckOutcome(
+                    Check.EXACT_COPY, CheckResult.FAIL,
+                    "la version Google est de meilleure qualité : elle est gardée"))
         if item.state != CloudState.PRESENT:
             el.outcomes.append(CheckOutcome(Check.CLOUD_IDENTIFIED, CheckResult.FAIL,
                                             f"élément {item.state}"))
@@ -387,6 +481,8 @@ class Evaluator:
             return Color.GREEN, "éligible"
         if item.decision == Decision.PROTECT:
             return Color.RED, "protégé"
+        if any(f.cloud_better and not f.proven for f in item.files):
+            return Color.ORANGE, "meilleure version sur Google"
         if level in (MatchLevel.PIXELS, MatchLevel.PERCEPTUAL, MatchLevel.METADATA):
             return Color.ORANGE, "revue manuelle"
         refused = {o.check for o in el.refusals()}
@@ -422,8 +518,9 @@ def revalidate(ev: Evaluator, item: ItemView,
     shas: list[str] = []
     devs: set[str] = set()
     required = ev.cfg.required_copies()
+    ev.prepare(item)
     for f in item.files:
-        assert_automatable(f.best_level)
+        assert_automatable(f.best_level, f.similar_proof)
         counted, _refused = ev.counted_copies(f)
         good: list[LocalCopy] = []
         for c in counted:
@@ -432,7 +529,8 @@ def revalidate(ev: Evaluator, item: ItemView,
             except OSError as exc:
                 reasons.append(f"{c.path} : illisible ({exc})")
                 continue
-            if digest != f.sha256 or digest != c.sha256:
+            # an exact copy has the cloud file's bytes; a near-identical one keeps its own
+            if digest != c.sha256 or (not f.similar_proof and digest != f.sha256):
                 reasons.append(f"{c.path} : contenu modifié depuis l'analyse")
                 continue
             good.append(c)

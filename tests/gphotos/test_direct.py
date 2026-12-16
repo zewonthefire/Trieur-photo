@@ -466,3 +466,41 @@ def test_quick_crawl_can_be_turned_off(direct_world) -> None:
     res = g.analyze(cfg, driver_factory=lambda _e: make_driver(fake))
     assert res.direct[EMAIL].counters["full_crawl"] == 1
     assert res.direct[EMAIL].counters["grid_items"] == 86
+
+
+def test_near_identical_photo_follows_the_better_quality(direct_world, tmp_path: Path) -> None:
+    g, cfg, fake, keys = direct_world
+    # a photo Google keeps in lower quality than the local copy (same picture, same name)
+    local = synth.jpeg_bytes(610, quality=95, date="2021:04:04 09:00:00")
+    cloud = synth.jpeg_bytes(610, quality=70, date="2021:04:04 09:00:00")
+    key = "AF1QipDIRECTLOWQ"
+    fake.items[key] = FakeItem(cloud, "IMG_LOWQ.jpg", taken=datetime(2021, 4, 4, 9))
+    for lib in ("lib1", "lib2"):
+        (tmp_path / lib / "IMG_LOWQ.jpg").write_bytes(local)
+    # off by default: only exact copies are eligible
+    res = g.analyze(cfg, driver_factory=lambda _e: make_driver(fake))
+    st = res.dry_runs[0].stats
+    assert st["eligible"] == 4 and st["eligible_similar"] == 0
+    # the re-encoded photo resembles its local copy at 98.4 %: below 99 %, only reviewed
+    assert st["google_better"] == 0
+    # turned on: the lower-quality Google copy (99 %) joins
+    cfg.similar_cleanup = True
+    res = g.analyze(cfg, driver_factory=lambda _e: make_driver(fake))
+    dr = res.dry_runs[0]
+    assert dr.stats["eligible"] == 5 and dr.stats["eligible_similar"] == 1, dr.stats
+    # at 98 %, the re-encoded photo counts as the same picture, but Google's copy is the
+    # better one (less compressed): it is kept
+    cfg.similar_min_score = 0.98
+    res = g.analyze(cfg, driver_factory=lambda _e: make_driver(fake))
+    dr = res.dry_runs[0]
+    assert dr.stats["eligible"] == 5 and dr.stats["google_better"] == 1, dr.stats
+    g.approve(dr.dryrun_id, typed=expected_phrase(5), account_confirmed=EMAIL,
+              sync_disabled_ack=True, trash_semantics_ack=True, report_opened=True)
+    g.confirm_pilot(dr.account_id)
+    out = g.run_cleanup(cfg, [dr.dryrun_id], lambda _e: make_driver(fake))
+    r = out[dr.dryrun_id]
+    assert isinstance(r, CampaignResult) and r.trashed == 5, r
+    assert fake.items[key].trashed and not fake.items[keys["reencoded"]].trashed
+    # the local copies are untouched
+    assert all((tmp_path / lib / "IMG_LOWQ.jpg").read_bytes() == local
+               for lib in ("lib1", "lib2"))

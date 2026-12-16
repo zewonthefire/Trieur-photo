@@ -145,3 +145,9 @@ Les choix faits pendant le développement, avec leur raison.
     et le reste est repris de la base (`gp_cloud_item.grid_label`, migration gp 2). Un
     parcours rapide n'est pas complet : il ne déclare rien disparu. Le nettoyage reste
     protégé par le contrôle 6 (original retéléchargé juste avant la corbeille).
+36. **Photos quasi identiques (1.3.9), à la demande de A.** Option désactivée par défaut :
+    un élément de niveau 2, ou de niveau 3 à 99 % et plus avec même seconde de prise de vue
+    et même nom, devient automatisable si la copie locale a au moins autant de pixels (et
+    d'octets à taille égale). La version Google meilleure est gardée. Les copies locales
+    concernées sont hachées à l'analyse ; le contrôle 3 les compare à leur propre SHA-256,
+    le contrôle 6 compare l'original retéléchargé à l'inventaire. Vidéos exclues.
