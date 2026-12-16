@@ -1,3 +1,26 @@
+# Trieur Photo 1.3.1
+
+**Français**
+
+- **Barre d'état détaillée** dans l'espace Google Photos : étape en cours, nombre traité
+  sur le total, vitesse, temps restant, et le fichier, dossier ou élément en cours
+  (chemin complet au survol). Un repère « 🌐 Google Photos (navigateur) en cours »
+  s'affiche quand l'application travaille sur le web (parcours de la grille,
+  téléchargement d'un original, mise à la corbeille), avec le compte concerné.
+- Exports Takeout illisibles (déplacés, supprimés, ou sur un lecteur en ligne comme
+  Google Drive) : nouvel essai sans préfixe de chemin long, et un seul message clair au
+  lieu de milliers de lignes dans le journal.
+
+**English**
+
+- **Detailed status line** in the Google Photos workspace: current step, count done out
+  of total, speed, time left, and the file, folder or item being processed (full path on
+  hover). A "🌐 Google Photos (browser) at work" marker shows when the application works
+  on the web (grid scrolling, original download, trash), with the account concerned.
+- Unreadable Takeout exports (moved, deleted, or on an online drive such as Google
+  Drive): retried without the long-path prefix, and one clear message instead of
+  thousands of log lines.
+
 # Trieur Photo 1.3.0
 
 **Français**

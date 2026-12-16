@@ -570,4 +570,27 @@ EN_GPHOTOS: dict[str, str] = {
     "l'affiche dans le navigateur":
         'Original verified in Google Photos (direct mode): "Open the exported version" shows '
         'it in the browser',
+    "{} fichier(s) Takeout illisible(s) : l'export a été déplacé, supprimé ou se trouve sur "
+    "un lecteur en ligne. Vérifiez les sources, ou retirez-les pour passer en mode direct.":
+        '{} unreadable Takeout file(s): the export was moved, deleted or is on an online '
+        'drive. Check the sources, or remove them to switch to direct mode.',
+    # detailed status line
+    "téléchargement et vérification de l'original (web)":
+        'downloading and verifying the original (web)',
+    'relecture des copies locales (SHA-256)': 're-reading the local copies (SHA-256)',
+    'ouverture dans Google Photos (web)': 'opening in Google Photos (web)',
+    'mise à la corbeille (web)': 'moving to the trash (web)',
+    'contrôle de la corbeille (web)': 'checking the trash (web)',
+    'clôture': 'closing',
+    'reste environ {}': 'about {} left',
+    '{} sur {}': '{} of {}',
+    '{} élément(s)/s': '{} item(s)/s',
+    '🌐 Google Photos (navigateur) en cours': '🌐 Google Photos (browser) at work',
+    "{} — téléchargement et SHA-256 de l'original (web) — {}":
+        '{} — downloading and hashing the original (web) — {}',
+    "téléchargement et SHA-256 de l'original (web)": 'downloading and hashing the original (web)',
+    '{} — défilement de la grille Google Photos (web) — {} élément(s) repéré(s)':
+        '{} — scrolling the Google Photos grid (web) — {} item(s) found',
+    'défilement de la grille Google Photos (web)': 'scrolling the Google Photos grid (web)',
+    '{} élément(s) repéré(s)': '{} item(s) found',
 }

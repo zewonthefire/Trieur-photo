@@ -52,6 +52,9 @@ class MatchResult:
     lost_roots: list[str] = field(default_factory=list)
 
 
+MAX_LOGGED_UNREADABLE = 20
+
+
 class SourceCache:
     """Opened Takeout sources by archive id (one handle per thread)."""
 
@@ -213,6 +216,7 @@ def hash_export_files(gp: GPStore, sources: SourceCache, export_ids: list[int],
     progress = Progress(sink, Phase.HASH, total=len(rows),
                         bytes_total=sum(int(r["size"]) for r in rows))
     n = 0
+    unreadable = 0
     seen: dict[tuple[int, str], str] = {}
     batch: list[tuple[str, int]] = []
 
@@ -231,8 +235,10 @@ def hash_export_files(gp: GPStore, sources: SourceCache, export_ids: list[int],
                 try:
                     digest = sources.get(int(r["archive_id"])).sha256(r["inner_path"])
                 except (OSError, TakeoutError, ValueError) as exc:
-                    sink(LogEvent("warning", f"Entrée Takeout illisible : {exc}",
-                                  r["inner_path"]))
+                    unreadable += 1
+                    if unreadable <= MAX_LOGGED_UNREADABLE:
+                        sink(LogEvent("warning", f"Entrée Takeout illisible : {exc}",
+                                      r["inner_path"]))
                     progress.advance(1, int(r["size"]))
                     continue
                 seen[key] = digest
@@ -243,6 +249,11 @@ def hash_export_files(gp: GPStore, sources: SourceCache, export_ids: list[int],
             progress.advance(1, int(r["size"]), current=r["inner_path"])
     finally:
         flush()
+        if unreadable > MAX_LOGGED_UNREADABLE:
+            sink(LogEvent("error", f"{unreadable} fichier(s) Takeout illisible(s) : l'export a "
+                                   f"été déplacé, supprimé ou se trouve sur un lecteur en "
+                                   f"ligne. Vérifiez les sources, ou retirez-les pour passer "
+                                   f"en mode direct."))
     return n
 
 

@@ -193,3 +193,33 @@ def test_review_of_a_direct_mode_item(qtbot, direct_world, tmp_path: Path,  # ty
     assert s.tabs.currentWidget() is s.review
     assert "mode direct" in s.review.left.label.text()
     assert s.review.candidate.count() >= 1
+
+
+def test_status_line_shows_counts_current_item_and_web_work(qtbot, space) -> None:  # type: ignore[no-untyped-def]
+    from trieur.core.events import Phase, PhaseEvent, ProgressEvent
+
+    s, _g, _acc = space
+    s._on_phase(PhaseEvent(Phase.HASH, "Comparaison exacte (taille puis SHA-256)"))
+    s._on_progress(ProgressEvent(Phase.HASH, 1234, 5678, 10 << 20, 40 << 20,
+                                 current="D:/Photos/2021/IMG_0001.jpg", files_per_s=12.5,
+                                 bytes_per_s=3 << 20, eta_s=125))
+    assert "1 234 sur 5 678" in s.detail_label.text()
+    assert "12,5" in s.detail_label.text() and "reste environ 2 min" in s.detail_label.text()
+    assert s.current_label.toolTip() == "D:/Photos/2021/IMG_0001.jpg"
+    assert s.web_label.isHidden()
+    s._on_progress(ProgressEvent(Phase.EXECUTE, 3, 25, current="a@example.com — mise à la "
+                                 "corbeille (web) — IMG_1.jpg"))
+    assert not s.web_label.isHidden()
+    s._finish("ok")
+    assert s.web_label.isHidden() and s.current_label.text() == ""
+
+
+def test_direct_inventory_reports_what_it_downloads(direct_world) -> None:  # noqa: F811
+    from trieur.core.events import ProgressEvent
+
+    g, cfg, fake, _keys = direct_world
+    seen: list[str] = []
+    g.analyze(cfg, driver_factory=lambda _e: make_driver(fake),
+              sink=lambda e: seen.append(e.current) if isinstance(e, ProgressEvent) else None)
+    assert any("défilement de la grille" in c for c in seen)
+    assert any("téléchargement et SHA-256" in c and "direct@example.com" in c for c in seen)

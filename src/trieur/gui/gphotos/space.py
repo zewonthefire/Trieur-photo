@@ -8,7 +8,8 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any
 
-from PySide6.QtCore import QTimer
+from PySide6.QtCore import Qt, QTimer
+from PySide6.QtGui import QFontMetrics
 from PySide6.QtWidgets import (
     QFileDialog,
     QHBoxLayout,
@@ -21,12 +22,13 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from trieur import i18n
 from trieur.core.api import Engine
 from trieur.core.config import Config
 from trieur.core.events import LogEvent, PhaseEvent, ProgressEvent
 from trieur.gphotos.api import GPhotosEngine, ResultQuery
 from trieur.gphotos.config import GPhotosConfig
-from trieur.gui.common import open_path, tr
+from trieur.gui.common import human_duration, human_int, human_size, open_path, tr
 from trieur.gui.gphotos.cleanup import CleanupPage
 from trieur.gui.gphotos.dashboard import DashboardPage
 from trieur.gui.gphotos.results import ResultsPage
@@ -63,7 +65,25 @@ class GPhotosSpace(QWidget):
         self.tabs.addTab(self.cleanup, tr("5. Nettoyage"))
         lay.addWidget(self.tabs, 1)
         strip = QHBoxLayout()
+        status = QVBoxLayout()
+        status.setSpacing(1)
         self.phase_label = QLabel(tr("Prêt."))
+        self.phase_label.setStyleSheet("font-weight: bold")
+        self.web_label = QLabel(tr("🌐 Google Photos (navigateur) en cours"))
+        self.web_label.setStyleSheet("color: #1a73e8; font-weight: bold")
+        self.web_label.hide()
+        top = QHBoxLayout()
+        top.addWidget(self.phase_label, 1)
+        top.addWidget(self.web_label)
+        status.addLayout(top)
+        self.detail_label = QLabel("")  # counts, rates, time left
+        self.current_label = QLabel("")  # file, folder or item being processed
+        self.current_label.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
+        self.current_label.setMinimumWidth(100)
+        for lbl in (self.detail_label, self.current_label):
+            lbl.setStyleSheet("color: palette(dark)")
+            status.addWidget(lbl)
+        self._current_full = ""
         self.progress = QProgressBar()
         self.progress.setMaximumWidth(320)
         self.progress.hide()
@@ -72,7 +92,7 @@ class GPhotosSpace(QWidget):
         self.cancel_btn = QPushButton(tr("Annuler"))
         for w in (self.pause_btn, self.cancel_btn):
             w.hide()
-        strip.addWidget(self.phase_label, 1)
+        strip.addLayout(status, 1)
         strip.addWidget(self.progress)
         strip.addWidget(self.pause_btn)
         strip.addWidget(self.cancel_btn)
@@ -187,12 +207,42 @@ class GPhotosSpace(QWidget):
     def _on_progress(self, e: ProgressEvent) -> None:
         if e.total:
             self.progress.setRange(0, int(e.total))
-            self.progress.setValue(int(e.done))
+            self.progress.setValue(min(int(e.done), int(e.total)))
         else:
             self.progress.setRange(0, 0)
+        parts = []
+        if e.total:
+            parts.append(tr("{} sur {}").format(human_int(e.done), human_int(e.total)))
+        elif e.done:
+            parts.append(human_int(e.done))
+        if e.bytes_total:
+            parts.append(f"{human_size(e.bytes_done)} / {human_size(e.bytes_total)}")
+        if e.files_per_s >= 0.05:
+            rate = f"{e.files_per_s:.1f}"
+            parts.append(tr("{} élément(s)/s").format(
+                rate if i18n.language() == "en" else rate.replace(".", ",")))
+        if e.bytes_per_s > 0:
+            parts.append(f"{human_size(e.bytes_per_s)}/s")
+        if e.eta_s is not None and e.total:
+            parts.append(tr("reste environ {}").format(human_duration(e.eta_s)))
+        self.detail_label.setText(" · ".join(parts))
+        if e.current:
+            self._set_current(tr(e.current))
+
+    def _set_current(self, text: str) -> None:
+        self._current_full = text
+        self.web_label.setVisible("(web)" in text or "Google Photos" in text
+                                  or "(browser)" in text)
+        fm = QFontMetrics(self.current_label.font())
+        width = max(200, self.current_label.width() - 4)
+        self.current_label.setText(fm.elidedText(text, Qt.TextElideMode.ElideMiddle, width))
+        self.current_label.setToolTip(text)
 
     def _on_phase(self, e: PhaseEvent) -> None:
         self.phase_label.setText(tr(e.message) if e.message else str(e.phase.value))
+        self.detail_label.setText("")
+        self.current_label.setText("")
+        self.web_label.setVisible("Google Photos" in e.message or "navigateur" in e.message)
 
     def _on_log(self, e: LogEvent) -> None:
         self.cleanup.add_log(f"{datetime.now():%H:%M:%S} {tr(e.message)}")
@@ -203,6 +253,9 @@ class GPhotosSpace(QWidget):
 
     def _finish(self, text: str) -> None:
         self.phase_label.setText(text)
+        self.detail_label.setText("")
+        self.current_label.setText("")
+        self.web_label.hide()
         self.cleanup.add_log(f"{datetime.now():%H:%M:%S} {text}")
         self._refresh_views()
 

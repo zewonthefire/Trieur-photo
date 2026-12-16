@@ -119,7 +119,14 @@ class TakeoutSource:
                 return self._zipfile().open(inner_path, "r")
             except KeyError as exc:
                 raise TakeoutError(f"Entrée absente de l'archive : {inner_path}") from exc
-        return open(paths.fs(os.path.join(self.path, *inner_path.split("/"))), "rb")
+        plain = os.path.join(self.path, *inner_path.split("/"))
+        try:
+            return open(paths.fs(plain), "rb")
+        except FileNotFoundError:
+            # some virtual drives (cloud sync clients) list but do not open "\\?\" paths
+            if paths.fs(plain) == plain or len(plain) >= 260:
+                raise
+            return open(plain, "rb")
 
     def read_bytes(self, inner_path: str, limit: int = 32 << 20) -> bytes:
         with self.open(inner_path) as f:

@@ -31,7 +31,15 @@ from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from typing import IO, Any
 
-from trieur.core.events import ControlToken, EventSink, LogEvent, Phase, PhaseEvent, null_sink
+from trieur.core.events import (
+    ControlToken,
+    EventSink,
+    LogEvent,
+    Phase,
+    PhaseEvent,
+    ProgressEvent,
+    null_sink,
+)
 from trieur.core.store import now_iso
 from trieur.gphotos import imaging
 from trieur.gphotos.browser.driver import CloudDriver, DriverStop, GridEntry, StopKind
@@ -171,7 +179,11 @@ def inventory_direct(gp: GPStore, cfg: GPhotosConfig, email: str, driver: CloudD
         return False
 
     def progress(n: int) -> None:
-        sink(LogEvent("info", f"{n} élément(s) repéré(s) dans la bibliothèque de {email}"))
+        sink(ProgressEvent(Phase.SCAN, n, 0, current=f"{email} — défilement de la grille "
+                                                      f"Google Photos (web) — {n} élément(s) "
+                                                      f"repéré(s)"))
+        if n % 500 < 20:
+            sink(LogEvent("info", f"{n} élément(s) repéré(s) dans la bibliothèque de {email}"))
 
     listing = driver.list_library(should_stop, progress)
     entries = [e for e in listing.entries if item_id_from_url(e.url)]
@@ -298,6 +310,9 @@ def _record(gp: GPStore, cfg: GPhotosConfig, account_id: int, email: str, import
     failures = 0
     for n, e in enumerate(todo, 1):
         token.checkpoint()
+        sink(ProgressEvent(Phase.HASH, n - 1, len(todo),
+                           current=f"{email} — téléchargement et SHA-256 de l'original (web) — "
+                                   f"{e.label or e.url}"))
         inspected: dict[str, _Inspected] = {}
 
         def inspect(name: str, opener: Callable[[], IO[bytes]],

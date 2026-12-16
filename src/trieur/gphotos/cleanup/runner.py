@@ -35,6 +35,7 @@ from trieur.core.events import (
     Phase,
     PhaseEvent,
     Progress,
+    ProgressEvent,
     null_sink,
 )
 from trieur.core.store import now_iso
@@ -51,6 +52,15 @@ from trieur.gphotos.eligibility import (
     revalidate,
 )
 from trieur.gphotos.models import ActionState, CloudState, Decision, MatchLevel, RunState, Step
+
+STEP_LABELS = {
+    Step.REVALIDATE: "relecture des copies locales (SHA-256)",
+    Step.OPEN: "ouverture dans Google Photos (web)",
+    Step.VERIFY_CLOUD: "téléchargement et vérification de l'original (web)",
+    Step.TRASH: "mise à la corbeille (web)",
+    Step.CONFIRM: "contrôle de la corbeille (web)",
+    Step.CLOSE: "clôture",
+}
 
 DriverFactory = Callable[[str], CloudDriver]
 
@@ -129,9 +139,20 @@ class CleanupRunner:
 
     # -------------------------------------------------------------- audit helpers
     def _audit(self, item_id: int, step: Step, state: ActionState, **kw: Any) -> None:
+        if state == ActionState.STARTED:
+            self._show_step(item_id, step)
         evidence = kw.pop("evidence", None)
         self.gp.audit(self.run_id, item_id, int(step), str(state),
                       evidence=json.dumps(evidence or {}, ensure_ascii=False), **kw)
+
+    def _show_step(self, item_id: int, step: Step) -> None:
+        """Status line: account, item and the step that is starting (web or local)."""
+        row = self.gp.one("SELECT title, url FROM gp_cloud_item WHERE item_id=?", (item_id,))
+        what = (row["title"] or row["url"]) if row is not None else str(item_id)
+        done = getattr(self, "_done", 0)
+        total = getattr(self, "_total", 0)
+        self.sink(ProgressEvent(Phase.EXECUTE, done, total,
+                                current=f"{self.email} — {STEP_LABELS[step]} — {what}"))
 
     def _set_run(self, state: RunState, message: str = "") -> None:
         with self.gp.tx() as c:
@@ -171,6 +192,7 @@ class CleanupRunner:
             return res
         driver: CloudDriver | None = None
         progress = Progress(self.sink, Phase.EXECUTE, total=len(queue))
+        self._done, self._total = 0, len(queue)
         try:
             try:
                 driver = self.factory(self.email)
@@ -197,6 +219,7 @@ class CleanupRunner:
                     res.skipped += 1
                     self.sink(ItemEvent(item_id, "", "skipped", outcome))
                 progress.advance(current=str(item_id))
+                self._done = n + 1
             res.state = RunState.DONE
             res.message = ("Lot pilote terminé : vérifiez la corbeille Google Photos avant de "
                            "continuer." if pilot else "Campagne terminée.")

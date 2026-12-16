@@ -1,5 +1,5 @@
 """Trieur Photo: sort photos and videos into chronological folders from embedded metadata."""
 
-__version__ = "1.3.0"
+__version__ = "1.3.1"
 APP_NAME = "Trieur Photo"
 APP_ID = "TrieurPhoto"
