@@ -710,4 +710,50 @@ EN_GPHOTOS: dict[str, str] = {
     'Fils de lecture par disque dur': 'Reading threads per hard disk',
     'Onglet supplémentaire indisponible : {}': 'Extra tab unavailable: {}',
     "Téléchargement introuvable : {}": "Download not found: {}",
+    "Parcours rapide de la grille de {} : arrêt dès {} éléments déjà connus à la suite":
+        "Quick crawl of {}'s grid: stops after {} already known items in a row",
+    "Parcours rapide : {} élément(s) lus dans la grille, {} repris de la base pour {}":
+        "Quick crawl: {} item(s) read in the grid, {} taken from the database for {}",
+    "Parcours rapide de la grille Google Photos": "Quick crawl of the Google Photos grid",
+    "Arrête le défilement dès qu'une longue série de photos déjà connues est atteinte, et "
+    "reprend le reste depuis la base. Un parcours complet est refait au moins une fois par "
+    "semaine : lui seul voit les photos retirées de Google, et les photos anciennes ajoutées "
+    "depuis.":
+        "Stops scrolling once a long run of already known photos is reached, and takes the "
+        "rest from the database. A full crawl is still done at least once a week: only it "
+        "sees photos removed from Google, and old photos added since.",
+    "pas une photo": "not a photo",
+    "copie locale non hachée": "local copy not hashed",
+    "date de prise de vue différente": "different capture date",
+    "nom de fichier différent": "different file name",
+    "la version Google est plus grande": "Google's version is larger",
+    "la version Google est moins compressée": "Google's version is less compressed",
+    "photo identique à l'œil, de qualité égale ou supérieure en local : {}":
+        "photo that looks the same, of equal or better quality locally: {}",
+    "la version Google est de meilleure qualité : elle est gardée":
+        "Google's version has the better quality: it is kept",
+    "meilleure version sur Google": "better version in Google",
+    "Dont photos quasi identiques (meilleure qualité en local)":
+        "Of which near-identical photos (better quality locally)",
+    "Meilleure version sur Google (gardée)": "Better version in Google (kept)",
+    "Mises à la corbeille par jour (maximum)": "Moves to trash per day (maximum)",
+    "Pause entre deux mises à la corbeille": "Pause between two moves to trash",
+    "Photos quasi identiques": "Near-identical photos",
+    "Nettoyer aussi une photo quasi identique quand la copie locale est de qualité égale ou "
+    "supérieure":
+        "Also clean a near-identical photo when the local copy has equal or better quality",
+    "Désactivé par défaut. Une photo de Google peut alors aller à la corbeille si sa copie "
+    "locale est la même image (pixels identiques, ou ressemblance au moins égale au seuil "
+    "avec la même seconde de prise de vue et le même nom de fichier) et qu'elle a au moins "
+    "autant de pixels (et autant d'octets à taille égale). Les autres contrôles restent : "
+    "deux copies selon la politique, simulation, approbation, et original Google "
+    "retéléchargé juste avant la corbeille. Si la version Google est meilleure, c'est elle "
+    "qui est gardée.":
+        "Off by default. A Google photo may then go to the trash if its local copy is the "
+        "same picture (identical pixels, or a resemblance at least equal to the threshold "
+        "with the same capture second and the same file name) and has at least as many "
+        "pixels (and as many bytes at equal size). The other checks remain: two copies per "
+        "the policy, dry run, approval, and the Google original downloaded again right "
+        "before the trash. If Google's version is better, that one is kept.",
+    "Ressemblance minimale": "Minimum resemblance",
 }

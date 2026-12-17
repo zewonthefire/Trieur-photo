@@ -287,13 +287,19 @@ class GooglePhotosDriver:
 
     # -------------------------------------------------------------- library grid
     def list_library(self, should_stop: Callable[[], bool] | None = None,
-                     on_progress: Callable[[int], None] | None = None) -> LibraryListing:
-        """Read-only crawl of the grid: links and labels, never a click on an item."""
+                     on_progress: Callable[[int], None] | None = None,
+                     known: frozenset[str] = frozenset(),
+                     stop_after_known: int = 0) -> LibraryListing:
+        """Read-only crawl of the grid: links and labels, never a click on an item.
+
+        Quick crawl: with *stop_after_known*, the crawl stops once that many tiles in a
+        row, in grid order, are already in *known* (the rest of the library is known)."""
         self.page.goto(self.sel.library_url)
         self.page.wait(self.settle_ms)
         self._guard()
         seen: dict[str, GridEntry] = {}
         idle = 0
+        known_run = 0
         for _ in range(GRID_MAX_ROUNDS):
             if should_stop is not None and should_stop():
                 return LibraryListing(list(seen.values()), complete=False)
@@ -302,6 +308,11 @@ class GooglePhotosDriver:
                 url = canonical_item_url(href)
                 if url and url not in seen:
                     seen[url] = GridEntry(url, label.strip())
+                    known_run = known_run + 1 if url in known else 0
+            if stop_after_known and known_run >= stop_after_known:
+                if on_progress is not None:
+                    on_progress(len(seen))
+                return LibraryListing(list(seen.values()), complete=False, stopped_early=True)
             if on_progress is not None and len(seen) != before:
                 on_progress(len(seen))
             moved = self.page.scroll_grid()

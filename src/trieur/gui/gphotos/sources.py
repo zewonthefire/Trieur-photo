@@ -9,6 +9,7 @@ from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import (
     QAbstractItemView,
     QButtonGroup,
+    QCheckBox,
     QComboBox,
     QDoubleSpinBox,
     QFileDialog,
@@ -222,6 +223,13 @@ class SourcesPage(QWidget):
         self.hdd_spin.setRange(1, 4)
         self.hdd_spin.setToolTip(tr("Un disque dur classique est plus rapide lu par un seul "
                                     "fil : n'augmentez qu'avec prudence."))
+        self.quick_check = QCheckBox(tr("Parcours rapide de la grille Google Photos"))
+        self.quick_check.setToolTip(tr("Arrête le défilement dès qu'une longue série de photos "
+                                       "déjà connues est atteinte, et reprend le reste depuis "
+                                       "la base. Un parcours complet est refait au moins une "
+                                       "fois par semaine : lui seul voit les photos retirées "
+                                       "de Google, et les photos anciennes ajoutées depuis."))
+        self.quick_check.toggled.connect(self._emit)
         for spin in (self.tabs_spin, self.ssd_spin, self.hdd_spin):
             spin.valueChanged.connect(self._emit)
         self.pause_spin.valueChanged.connect(self._emit)
@@ -229,7 +237,43 @@ class SourcesPage(QWidget):
         f5.addRow(tr("Pause entre deux téléchargements, par onglet"), self.pause_spin)
         f5.addRow(tr("Fils de lecture par disque SSD"), self.ssd_spin)
         f5.addRow(tr("Fils de lecture par disque dur"), self.hdd_spin)
+        f5.addRow(self.quick_check)
+        self.cap_spin = QSpinBox()
+        self.cap_spin.setRange(1, 5000)
+        self.cap_spin.setSingleStep(100)
+        self.trash_pause_spin = QDoubleSpinBox()
+        self.trash_pause_spin.setRange(0.0, 60.0)
+        self.trash_pause_spin.setSingleStep(1.0)
+        self.trash_pause_spin.setSuffix(" s")
+        self.cap_spin.valueChanged.connect(self._emit)
+        self.trash_pause_spin.valueChanged.connect(self._emit)
+        f5.addRow(tr("Mises à la corbeille par jour (maximum)"), self.cap_spin)
+        f5.addRow(tr("Pause entre deux mises à la corbeille"), self.trash_pause_spin)
         lay.addWidget(g5)
+
+        # near-identical photos
+        g6 = QGroupBox(tr("Photos quasi identiques"))
+        f6 = QFormLayout(g6)
+        self.similar_check = QCheckBox(tr("Nettoyer aussi une photo quasi identique quand la "
+                                          "copie locale est de qualité égale ou supérieure"))
+        self.similar_check.setToolTip(tr(
+            "Désactivé par défaut. Une photo de Google peut alors aller à la corbeille si sa "
+            "copie locale est la même image (pixels identiques, ou ressemblance au moins égale "
+            "au seuil avec la même seconde de prise de vue et le même nom de fichier) et "
+            "qu'elle a au moins autant de pixels (et autant d'octets à taille égale). Les "
+            "autres contrôles restent : deux copies selon la politique, simulation, "
+            "approbation, et original Google retéléchargé juste avant la corbeille. Si la "
+            "version Google est meilleure, c'est elle qui est gardée."))
+        self.similar_spin = QDoubleSpinBox()
+        self.similar_spin.setRange(97.0, 100.0)
+        self.similar_spin.setSingleStep(0.5)
+        self.similar_spin.setDecimals(1)
+        self.similar_spin.setSuffix(" %")
+        self.similar_check.toggled.connect(self._emit)
+        self.similar_spin.valueChanged.connect(self._emit)
+        f6.addRow(self.similar_check)
+        f6.addRow(tr("Ressemblance minimale"), self.similar_spin)
+        lay.addWidget(g6)
         lay.addStretch(1)
         self.roots.cellChanged.connect(lambda *_: self._emit())
 
@@ -254,6 +298,11 @@ class SourcesPage(QWidget):
         self.copies.setValue(cfg.custom_copies)
         self.tabs_spin.setValue(cfg.direct_workers)
         self.pause_spin.setValue(cfg.direct_interval_s)
+        self.quick_check.setChecked(cfg.direct_quick_crawl)
+        self.cap_spin.setValue(cfg.daily_cap)
+        self.trash_pause_spin.setValue(cfg.interval_s)
+        self.similar_check.setChecked(cfg.similar_cleanup)
+        self.similar_spin.setValue(round(cfg.similar_min_score * 100, 1))
         self.ssd_spin.setValue(cfg.hash_workers_ssd)
         self.hdd_spin.setValue(cfg.hash_workers_hdd)
         self.attested.setText(tr("Partages attestés : ") + (", ".join(cfg.attested_independent)
@@ -298,6 +347,10 @@ class SourcesPage(QWidget):
             min_date=self.min_date.text().strip(), max_date=self.max_date.text().strip(),
             backup_policy=policy, custom_copies=self.copies.value(),
             direct_workers=self.tabs_spin.value(), direct_interval_s=self.pause_spin.value(),
+            direct_quick_crawl=self.quick_check.isChecked(),
+            daily_cap=self.cap_spin.value(), interval_s=self.trash_pause_spin.value(),
+            similar_cleanup=self.similar_check.isChecked(),
+            similar_min_score=self.similar_spin.value() / 100,
             hash_workers_ssd=self.ssd_spin.value(), hash_workers_hdd=self.hdd_spin.value())
 
     def _emit(self) -> None:

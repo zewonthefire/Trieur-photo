@@ -31,7 +31,7 @@ import threading
 import time
 from collections.abc import Callable
 from dataclasses import dataclass, field
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 from typing import IO, Any
 
 from trieur.core.events import (
@@ -193,11 +193,28 @@ def inventory_direct(gp: GPStore, cfg: GPhotosConfig, email: str, driver: CloudD
         if n % 500 < 20:
             sink(LogEvent("info", f"{n} élément(s) repéré(s) dans la bibliothèque de {email}"))
 
-    listing = driver.list_library(should_stop, progress)
+    known = _quick_crawl_known(gp, cfg, account_id)
+    if known:
+        sink(LogEvent("info", f"Parcours rapide de la grille de {email} : arrêt dès "
+                              f"{cfg.direct_quick_known} éléments déjà connus à la suite"))
+        listing = driver.list_library(should_stop, progress, known=frozenset(known),
+                                      stop_after_known=cfg.direct_quick_known)
+    else:
+        listing = driver.list_library(should_stop, progress)
     entries = [e for e in listing.entries if item_id_from_url(e.url)]
     res = DirectResult(None, complete=listing.complete)
     counters = res.counters
     counters["grid_items"] = len(entries)
+    counters["quick_crawl"] = int(listing.stopped_early)
+    counters["full_crawl"] = int(listing.complete)
+    if listing.stopped_early:
+        # the rest of the grid was known: those items are taken back from the database
+        seen = {e.url for e in entries}
+        rest = [GridEntry(u, lab) for u, lab in known.items() if u not in seen]
+        entries += rest
+        counters["quick_known"] = len(rest)
+        sink(LogEvent("info", f"Parcours rapide : {len(seen)} élément(s) lus dans la "
+                              f"grille, {len(rest)} repris de la base pour {email}"))
     viewers = {gp.ensure_account(v) for v in cfg.viewers_of(email)}
     foreign = _foreign_urls(gp, account_id, entries, viewers)
     acc_cfg = cfg.account(email)
@@ -248,7 +265,7 @@ def inventory_direct(gp: GPStore, cfg: GPhotosConfig, email: str, driver: CloudD
                 "AND state=?", (str(CloudState.GONE), account_id, import_id,
                                 str(CloudState.PRESENT)))
             counters["items_gone"] = cur.rowcount
-    else:
+    elif not listing.stopped_early:
         res.messages.append("Parcours de la bibliothèque incomplet : aucun élément n'est "
                             "considéré comme disparu.")
     with gp.tx() as c:
@@ -257,6 +274,26 @@ def inventory_direct(gp: GPStore, cfg: GPhotosConfig, email: str, driver: CloudD
     sink(LogEvent("info", f"Inventaire direct terminé pour {email} : "
                           f"{counters.get('downloaded', 0)} original(aux) vérifié(s)"))
     return res
+
+
+def _quick_crawl_known(gp: GPStore, cfg: GPhotosConfig, account_id: int) -> dict[str, str]:
+    """Links and grid labels of the account's items when a quick crawl is allowed: quick
+    crawl on, and a full crawl of this account finished within ``direct_full_crawl_days``
+    (it alone sees removals, and it records the labels). Empty otherwise."""
+    if not cfg.direct_quick_crawl:
+        return {}
+    since = (datetime.now(UTC).astimezone() - timedelta(days=cfg.direct_full_crawl_days)
+             ).isoformat(timespec="seconds")
+    full = gp.scalar("SELECT COUNT(*) FROM gp_takeout_import i JOIN gp_archive a ON "
+                     "a.import_id=i.import_id WHERE i.account_id=? AND a.kind=? AND "
+                     "i.state='done' AND i.finished>=? AND "
+                     "json_extract(i.counters_json, '$.full_crawl')=1",
+                     (account_id, DIRECT_KIND, since))
+    if not full:
+        return {}
+    return {str(r[0]): str(r[1]) for r in gp.all(
+        "SELECT url, grid_label FROM gp_cloud_item WHERE account_id=? AND state='present' "
+        "AND url<>'' AND grid_label<>''", (account_id,))}
 
 
 def _foreign_urls(gp: GPStore, account_id: int, entries: list[GridEntry],
@@ -344,16 +381,16 @@ def _record(gp: GPStore, cfg: GPhotosConfig, account_id: int, email: str, import
             if row is None:
                 item_ids[e.url] = int(c.execute(
                     "INSERT INTO gp_cloud_item(account_id,ckey,url,title,taken_ts,first_import,"
-                    "last_import,state,flags) VALUES(?,?,?,'',?,?,?,?,'')",
+                    "last_import,state,flags,grid_label) VALUES(?,?,?,'',?,?,?,?,'',?)",
                     (account_id, e.url, e.url, ts, import_id, import_id,
-                     str(CloudState.PRESENT))).lastrowid or 0)
+                     str(CloudState.PRESENT), e.label)).lastrowid or 0)
                 counters["items_new"] = counters.get("items_new", 0) + 1
             else:
                 item_ids[e.url] = int(row[0])
                 c.execute("UPDATE gp_cloud_item SET last_import=?, url=?, "
                           "taken_ts=COALESCE(?, taken_ts), state=CASE WHEN state='gone' "
-                          "THEN 'present' ELSE state END WHERE item_id=?",
-                          (import_id, e.url, ts, item_ids[e.url]))
+                          "THEN 'present' ELSE state END, grid_label=? WHERE item_id=?",
+                          (import_id, e.url, ts, e.label, item_ids[e.url]))
                 counters["items_known"] = counters.get("items_known", 0) + 1
         carried = 0
         for e in entries:

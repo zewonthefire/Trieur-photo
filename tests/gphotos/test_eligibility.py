@@ -217,3 +217,41 @@ def test_out_of_date_range_is_grey(gp, tmp_path: Path, resolver) -> None:
     cfg = setup(gp, tmp_path, resolver, synth.media_with_json("P", "A.jpg", a, 1),
                 [("lib1/A.jpg", a), ("lib2/A.jpg", a)], min_date="2022-01-01")
     assert evaluate(gp, cfg, tmp_path)["A.jpg"].color == Color.GREY
+
+
+def test_near_identical_copy_must_be_the_same_shot_and_at_least_as_good() -> None:
+    from trieur.gphotos.config import GPhotosConfig
+    from trieur.gphotos.eligibility import (
+        ExportFileView,
+        LocalCopy,
+        SimilarCopy,
+        similar_reason,
+    )
+    from trieur.gphotos.models import AssocState, DeviceInfo, DeviceKind, FileRole
+
+    cfg = GPhotosConfig(similar_cleanup=True)
+    f = ExportFileView(1, "IMG_1.jpg", FileRole.ORIGINAL, AssocState.OK, 1000, "c" * 64,
+                       MatchLevel.PERCEPTUAL, ext=".jpg", width=400, height=300,
+                       exif_date="2021-01-01 10:00:00")
+
+    def copy(**kw: object) -> SimilarCopy:
+        base: dict[str, object] = dict(level=MatchLevel.PERCEPTUAL, score=0.995, ext=".jpg",
+                                       width=400, height=300, exif_date=f.exif_date,
+                                       name="IMG_1.JPG", size=1200)
+        base.update(kw)
+        lc = LocalCopy(1, "C:/x/IMG_1.JPG", int(base.pop("size")), 0, "l" * 64, "permanent",
+                       "", "ok", DeviceInfo("d", DeviceKind.DISK), False)
+        return SimilarCopy(lc, **base)  # type: ignore[arg-type]
+
+    assert similar_reason(cfg, f, copy()) == ""
+    assert similar_reason(cfg, f, copy(score=0.98)).startswith("ressemblance")
+    assert similar_reason(cfg, f, copy(name="IMG_2.jpg")) == "nom de fichier différent"
+    assert similar_reason(cfg, f, copy(exif_date="2021-01-01 10:00:01")) \
+        == "date de prise de vue différente"
+    assert similar_reason(cfg, f, copy(width=200, height=150)) \
+        == "la version Google est plus grande"
+    assert similar_reason(cfg, f, copy(size=900)) == "la version Google est moins compressée"
+    assert similar_reason(cfg, f, copy(ext=".mp4")) == "pas une photo"
+    # identical pixels: same picture whatever the name, date or file size
+    assert similar_reason(cfg, f, copy(level=MatchLevel.PIXELS, score=1.0, name="other.jpg",
+                                       exif_date="", size=10)) == ""

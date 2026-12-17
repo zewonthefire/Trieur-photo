@@ -121,6 +121,8 @@ def _stats_html(stats: dict[str, Any]) -> str:
         "eligible": "Éligibles à la suppression",
         "eligible_bytes": "Volume exporté éligible (octets)",
         "manual_review": "Revue manuelle", "excluded": "Exclus",
+        "eligible_similar": "Dont photos quasi identiques (meilleure qualité en local)",
+        "google_better": "Meilleure version sur Google (gardée)",
     }
     rows = "".join(f"<tr><td>{html.escape(_t(v))}</td><td>{html.escape(str(stats.get(k, 0)))}</td>"
                    f"</tr>" for k, v in labels.items())

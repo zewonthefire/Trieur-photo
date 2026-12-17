@@ -51,7 +51,7 @@ from trieur.gphotos.eligibility import (
     load_items,
     revalidate,
 )
-from trieur.gphotos.models import ActionState, CloudState, Decision, MatchLevel, RunState, Step
+from trieur.gphotos.models import ActionState, CloudState, Decision, RunState, Step
 
 STEP_LABELS = {
     Step.REVALIDATE: "relecture des copies locales (SHA-256)",
@@ -256,13 +256,14 @@ class CleanupRunner:
         item = self._item(item_id)
         # --- 1. local revalidation (no cache) + dry-run checks again
         self._audit(item_id, Step.REVALIDATE, ActionState.STARTED)
-        if item.level is not MatchLevel.EXACT or item.decision in (
+        self.ev.prepare(item)
+        if not item.files or not all(f.proven for f in item.files) or item.decision in (
                 Decision.EXCLUDE, Decision.PROTECT, Decision.IMPORT):
             self._audit(item_id, Step.REVALIDATE, ActionState.SKIPPED,
                         error="n'est plus une copie exacte approuvée")
             return "skipped"
         for f in item.files:
-            assert_automatable(f.best_level)
+            assert_automatable(f.best_level, f.similar_proof)
         evaluation = self.ev.evaluate(item)
         if not evaluation.eligibility.eligible_for_dry_run:
             reasons = "; ".join(o.reason for o in evaluation.eligibility.refusals())

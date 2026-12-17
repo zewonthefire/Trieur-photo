@@ -26,7 +26,7 @@ STAT_KEYS = (
     "exported_photos", "exported_videos", "local_media", "exact", "visual", "probable",
     "candidates", "missing", "protected", "ambiguous", "backup_failed", "cloud_identified",
     "eligible", "eligible_bytes", "export_bytes", "manual_review", "manual_approved",
-    "excluded", "items",
+    "excluded", "items", "eligible_similar", "google_better",
     # plain categories, disjoint, summing to "items" (dashboard)
     "cat_ready", "cat_blocked", "cat_review", "cat_missing", "cat_unchecked", "cat_kept",
 )
@@ -128,9 +128,13 @@ def compute_stats(gp: GPStore, account_id: int, evaluations: list[ItemEvaluation
             s["backup_failed"] += 1
         if it.url:
             s["cloud_identified"] += 1
+        if any(f.cloud_better and not f.proven for f in it.files):
+            s["google_better"] += 1
         if ev.color == Color.GREEN:
             s["eligible"] += 1
             s["eligible_bytes"] += it.export_bytes
+            if any(f.similar_proof for f in it.files):
+                s["eligible_similar"] += 1
         elif ev.color == Color.ORANGE:
             s["manual_review"] += 1
         elif ev.color == Color.GREY:

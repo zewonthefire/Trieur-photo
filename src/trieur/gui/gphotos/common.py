@@ -97,4 +97,6 @@ STAT_LABELS = (
     ("backup_failed", "Échecs de vérification de sauvegarde"),
     ("cloud_identified", "Éléments cloud identifiés"),
     ("eligible", "Éligibles à la suppression"), ("manual_review", "Revue manuelle"),
+    ("eligible_similar", "Dont photos quasi identiques (meilleure qualité en local)"),
+    ("google_better", "Meilleure version sur Google (gardée)"),
 )

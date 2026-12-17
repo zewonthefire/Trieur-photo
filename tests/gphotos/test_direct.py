@@ -419,3 +419,88 @@ def test_several_tabs_download_in_parallel(direct_world) -> None:
     assert res.dry_runs[0].stats["eligible"] == 4
     res = g.analyze(cfg.copy(direct_workers=1), driver_factory=factory)
     assert len(opened) == 4
+
+
+def test_quick_crawl_stops_on_known_items_and_keeps_the_rest(direct_world,
+                                                            tmp_path: Path) -> None:
+    g, cfg, fake, keys = direct_world
+    cfg.direct_quick_known = 50
+    for i in range(80):  # an older part of the library, without local copies
+        fake.items[f"AF1QipOLD{i:04d}"] = FakeItem(b"old", taken=datetime(2015, 1, 1, 1, i % 60))
+    first = g.analyze(cfg, driver_factory=lambda _e: make_driver(fake))
+    assert first.direct[EMAIL].counters["full_crawl"] == 1
+    assert first.dry_runs[0].stats["eligible"] == 4
+    # a new photo appears at the top of the grid, with copies on both disks
+    data = synth.jpeg_bytes(900, date="2024:06:06 06:06:06")
+    for lib in ("lib1", "lib2"):
+        (tmp_path / lib / "IMG_NEW.jpg").write_bytes(data)
+    fake.items = {"AF1QipNEW0001": FakeItem(data, "IMG_NEW.jpg",
+                                            taken=datetime(2024, 6, 6, 6, 6, 6)),
+                  **fake.items}
+    scrolls = fake.grid_scrolls
+    res = g.analyze(cfg, driver_factory=lambda _e: make_driver(fake))
+    c = res.direct[EMAIL].counters
+    assert c["quick_crawl"] == 1 and c["grid_items"] < 86 and c["quick_known"] > 0
+    assert c["grid_items"] + c["quick_known"] == 87
+    assert c["downloaded"] == 1 and c.get("items_gone", 0) == 0
+    assert fake.grid_scrolls - scrolls < scrolls  # far less scrolling than the first time
+    assert res.dry_runs[0].stats["eligible"] == 5
+    # an item removed from Google is only seen as gone by the next full crawl
+    del fake.items[keys["cloud_only"]]
+    res = g.analyze(cfg, driver_factory=lambda _e: make_driver(fake))
+    assert res.direct[EMAIL].counters["quick_crawl"] == 1
+    assert g.gp.scalar("SELECT COUNT(*) FROM gp_cloud_item WHERE state='gone'") == 0
+    with g.gp.tx() as con:
+        con.execute("UPDATE gp_takeout_import SET finished='2000-01-01T00:00:00+00:00'")
+    res = g.analyze(cfg, driver_factory=lambda _e: make_driver(fake))
+    assert res.direct[EMAIL].counters["full_crawl"] == 1
+    assert g.gp.scalar("SELECT COUNT(*) FROM gp_cloud_item WHERE state='gone'") == 1
+
+
+def test_quick_crawl_can_be_turned_off(direct_world) -> None:
+    g, cfg, fake, _keys = direct_world
+    cfg.direct_quick_crawl = False
+    for i in range(80):
+        fake.items[f"AF1QipOFF{i:04d}"] = FakeItem(b"old", taken=datetime(2015, 1, 1, 1, i % 60))
+    g.analyze(cfg, driver_factory=lambda _e: make_driver(fake))
+    res = g.analyze(cfg, driver_factory=lambda _e: make_driver(fake))
+    assert res.direct[EMAIL].counters["full_crawl"] == 1
+    assert res.direct[EMAIL].counters["grid_items"] == 86
+
+
+def test_near_identical_photo_follows_the_better_quality(direct_world, tmp_path: Path) -> None:
+    g, cfg, fake, keys = direct_world
+    # a photo Google keeps in lower quality than the local copy (same picture, same name)
+    local = synth.jpeg_bytes(610, quality=95, date="2021:04:04 09:00:00")
+    cloud = synth.jpeg_bytes(610, quality=70, date="2021:04:04 09:00:00")
+    key = "AF1QipDIRECTLOWQ"
+    fake.items[key] = FakeItem(cloud, "IMG_LOWQ.jpg", taken=datetime(2021, 4, 4, 9))
+    for lib in ("lib1", "lib2"):
+        (tmp_path / lib / "IMG_LOWQ.jpg").write_bytes(local)
+    # off by default: only exact copies are eligible
+    res = g.analyze(cfg, driver_factory=lambda _e: make_driver(fake))
+    st = res.dry_runs[0].stats
+    assert st["eligible"] == 4 and st["eligible_similar"] == 0
+    # the re-encoded photo resembles its local copy at 98.4 %: below 99 %, only reviewed
+    assert st["google_better"] == 0
+    # turned on: the lower-quality Google copy (99 %) joins
+    cfg.similar_cleanup = True
+    res = g.analyze(cfg, driver_factory=lambda _e: make_driver(fake))
+    dr = res.dry_runs[0]
+    assert dr.stats["eligible"] == 5 and dr.stats["eligible_similar"] == 1, dr.stats
+    # at 98 %, the re-encoded photo counts as the same picture, but Google's copy is the
+    # better one (less compressed): it is kept
+    cfg.similar_min_score = 0.98
+    res = g.analyze(cfg, driver_factory=lambda _e: make_driver(fake))
+    dr = res.dry_runs[0]
+    assert dr.stats["eligible"] == 5 and dr.stats["google_better"] == 1, dr.stats
+    g.approve(dr.dryrun_id, typed=expected_phrase(5), account_confirmed=EMAIL,
+              sync_disabled_ack=True, trash_semantics_ack=True, report_opened=True)
+    g.confirm_pilot(dr.account_id)
+    out = g.run_cleanup(cfg, [dr.dryrun_id], lambda _e: make_driver(fake))
+    r = out[dr.dryrun_id]
+    assert isinstance(r, CampaignResult) and r.trashed == 5, r
+    assert fake.items[key].trashed and not fake.items[keys["reencoded"]].trashed
+    # the local copies are untouched
+    assert all((tmp_path / lib / "IMG_LOWQ.jpg").read_bytes() == local
+               for lib in ("lib1", "lib2"))
