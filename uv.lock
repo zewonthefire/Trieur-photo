@@ -1118,7 +1118,7 @@ wheels = [
 
 [[package]]
 name = "trieur-photo"
-version = "1.3.9"
+version = "1.3.10"
 source = { editable = "." }
 dependencies = [
     { name = "numpy" },

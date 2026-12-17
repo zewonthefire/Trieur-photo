@@ -756,4 +756,8 @@ EN_GPHOTOS: dict[str, str] = {
         "the policy, dry run, approval, and the Google original downloaded again right "
         "before the trash. If Google's version is better, that one is kept.",
     "Ressemblance minimale": "Minimum resemblance",
+    "Source Takeout {} : aucun des {} premiers fichiers n'est lisible, le reste de cette "
+    "source est ignoré.":
+        "Takeout source {}: none of the first {} files can be read, the rest of this source "
+        "is skipped.",
 }

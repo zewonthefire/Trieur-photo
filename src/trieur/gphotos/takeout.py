@@ -8,9 +8,12 @@ media. Folder names vary with the export language ("Photos from 2019", "Photos d
 
 from __future__ import annotations
 
+import contextlib
 import hashlib
 import os
 import posixpath
+import re
+import unicodedata
 import zipfile
 from collections.abc import Iterator
 from dataclasses import dataclass
@@ -24,6 +27,14 @@ CHUNK = 1 << 20
 
 class TakeoutError(Exception):
     """A Takeout source cannot be read."""
+
+
+_SPACES = re.compile(r"[\s\u00a0\u2007\u202f]+")
+
+
+def loose_name(name: str) -> str:
+    """A file or folder name with every kind of space as one plain space, NFC, casefolded."""
+    return _SPACES.sub(" ", unicodedata.normalize("NFC", name)).strip().casefold()
 
 
 @dataclass(frozen=True, slots=True)
@@ -58,6 +69,7 @@ class TakeoutSource:
         else:
             raise TakeoutError(f"Source Takeout introuvable ou illisible : {path}")
         self._zip: zipfile.ZipFile | None = None
+        self._dir_cache: dict[str, list[str]] = {}
 
     def close(self) -> None:
         if self._zip is not None:
@@ -115,18 +127,53 @@ class TakeoutSource:
 
     def open(self, inner_path: str) -> IO[bytes]:
         if self.kind == "zip":
+            z = self._zipfile()
             try:
-                return self._zipfile().open(inner_path, "r")
+                return z.open(inner_path, "r")
             except KeyError as exc:
-                raise TakeoutError(f"Entrée absente de l'archive : {inner_path}") from exc
+                want = "/".join(loose_name(p) for p in inner_path.split("/"))
+                found = [n for n in z.namelist()
+                         if "/".join(loose_name(p) for p in n.split("/")) == want]
+                if len(found) != 1:
+                    raise TakeoutError(f"Entrée absente de l'archive : {inner_path}") from exc
+                return z.open(found[0], "r")
         plain = os.path.join(self.path, *inner_path.split("/"))
         try:
             return open(paths.fs(plain), "rb")
         except FileNotFoundError:
             # some virtual drives (cloud sync clients) list but do not open "\\?\" paths
-            if paths.fs(plain) == plain or len(plain) >= 260:
+            if paths.fs(plain) != plain and len(plain) < 260:
+                with contextlib.suppress(FileNotFoundError):
+                    return open(plain, "rb")
+            # French exports name folders with non-breaking spaces ("Photos de 2016"), which
+            # some extraction tools or copies turn into plain spaces (or the reverse)
+            loose = self._loose_path(inner_path)
+            if loose is None:
                 raise
-            return open(plain, "rb")
+            return open(paths.fs(loose), "rb")
+
+    def _loose_path(self, inner_path: str) -> str | None:
+        """The real file whose path matches *inner_path* up to spaces, Unicode form and
+        case, component by component; None when there is none or more than one."""
+        cur = self.path
+        for part in inner_path.split("/"):
+            exact = os.path.join(cur, part)
+            if os.path.exists(paths.fs(exact)):
+                cur = exact
+                continue
+            names = self._dir_cache.get(cur)
+            if names is None:
+                try:
+                    names = os.listdir(paths.fs(cur))
+                except OSError:
+                    return None
+                self._dir_cache[cur] = names
+            want = loose_name(part)
+            found = [n for n in names if loose_name(n) == want]
+            if len(found) != 1:
+                return None
+            cur = os.path.join(cur, found[0])
+        return cur
 
     def read_bytes(self, inner_path: str, limit: int = 32 << 20) -> bytes:
         with self.open(inner_path) as f:
