@@ -504,3 +504,13 @@ def test_near_identical_photo_follows_the_better_quality(direct_world, tmp_path:
     # the local copies are untouched
     assert all((tmp_path / lib / "IMG_LOWQ.jpg").read_bytes() == local
                for lib in ("lib1", "lib2"))
+
+
+def test_unrecognised_viewer_names_the_buttons_seen() -> None:
+    fake = FakeGooglePhotos(account=EMAIL, ui_changed=True)
+    fake.items["AF1QipVIEW0001"] = FakeItem(b"x")
+    drv = make_driver(fake)
+    with pytest.raises(DriverStop) as exc:
+        drv.open_item("https://photos.google.com/photo/AF1QipVIEW0001")
+    assert exc.value.kind == StopKind.UI_CHANGED
+    assert "visionneuse non reconnue (boutons vus : Compte Google" in str(exc.value)

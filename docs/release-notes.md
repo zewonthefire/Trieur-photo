@@ -1,3 +1,44 @@
+# Trieur Photo 1.3.11
+
+**Français**
+
+- **Confirmation de la corbeille reconnue** : le bouton de confirmation est cherché dans la
+  boîte de dialogue seulement. Le bouton de la visionneuse, derrière, peut porter
+  exactement le même nom (« Placer dans la corbeille »), ce qui arrêtait le nettoyage
+  avec « bouton de confirmation non reconnu ». Libellés « Mettre à la corbeille » et
+  « Déplacer vers la corbeille » acceptés aussi.
+- Quand la visionneuse ou un bouton n'est pas reconnu, le message liste les boutons vus,
+  pour corriger vite.
+
+**English**
+
+- **Trash confirmation recognised**: the confirmation button is looked for inside the
+  dialog only. The viewer's button behind it may carry the very same name ("Move to
+  trash"), which stopped the cleanup with "confirmation button not recognised".
+- When the viewer or a button is not recognised, the message lists the buttons seen.
+
+# Trieur Photo 1.3.10
+
+**Français**
+
+- **Exports Takeout aux noms de dossiers avec espaces spéciaux** : les exports en français
+  nomment leurs dossiers avec des espaces insécables (« Photos de 2016 »). Si une copie
+  ou un outil d'extraction les a changés en espaces ordinaires (ou l'inverse), les
+  fichiers sont maintenant retrouvés au lieu d'être signalés illisibles.
+- **Source Takeout disparue abandonnée tout de suite** : si les 50 premiers fichiers d'une
+  source sont tous illisibles (export déplacé ou supprimé), le reste de cette source est
+  ignoré avec un seul message, au lieu d'essayer chaque fichier.
+
+**English**
+
+- **Takeout exports with special spaces in folder names**: French exports name folders
+  with non-breaking spaces ("Photos de 2016"). If a copy or an extraction tool changed
+  them into plain spaces (or the reverse), the files are now found instead of being
+  reported unreadable.
+- **A vanished Takeout source is given up at once**: if the first 50 files of a source
+  are all unreadable (export moved or deleted), the rest of that source is skipped with
+  one message instead of trying every file.
+
 # Trieur Photo 1.3.9
 
 **Français**

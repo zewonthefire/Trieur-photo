@@ -219,3 +219,33 @@ def test_audit_is_append_only(gp, tmp_path: Path, resolver) -> None:
         gp.conn.execute("UPDATE gp_action SET state='x'")
     with pytest.raises(sqlite3.DatabaseError):
         gp.conn.execute("DELETE FROM gp_action")
+
+
+def test_confirmation_found_in_the_dialog_even_with_the_same_name_behind(
+        gp, tmp_path: Path, resolver) -> None:  # type: ignore[no-untyped-def]
+    """The viewer's trash button may carry the very name of the dialog's confirmation."""
+    s = sc.build(gp, tmp_path, resolver, n=2)
+    confirm_pilot(gp, 1)
+    s.fake.trash_label = "Placer dans la corbeille"
+    res = runner(s).run()
+    assert res.state == RunState.DONE, res.message
+    assert res.trashed == 2 and all(states(s).values())
+
+
+def test_unknown_confirmation_names_the_buttons_seen(gp, tmp_path: Path, resolver) -> None:
+    s = sc.build(gp, tmp_path, resolver, n=2)
+    confirm_pilot(gp, 1)
+    from dataclasses import replace
+
+    from trieur.gphotos.browser.selectors import Sel
+    strict = replace(s.fake.sel, trash_confirm=Sel("button", r"^Jeter$"))
+
+    def factory(_e: str):  # type: ignore[no-untyped-def]
+        d = make_driver(s.fake)
+        d.sel = strict
+        return d
+
+    res = CleanupRunner(s.gp, s.cfg, s.ev, s.dryrun_id, factory, sleep=lambda _x: None).run()
+    assert res.state == RunState.STOPPED and res.stop_kind == StopKind.UI_CHANGED
+    assert "Annuler" in res.message and "Placer dans la corbeille" in res.message
+    assert not any(states(s).values())

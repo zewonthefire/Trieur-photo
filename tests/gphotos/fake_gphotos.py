@@ -70,6 +70,7 @@ class FakeGooglePhotos:
     silent_trash_failure: bool = False
     download_override: bytes | None = None
     forbidden_dialog_on_trash: bool = False
+    trash_label: str = ""  # name of the viewer's trash button ("" = Supprimer / Delete)
     trash_calls: list[str] = field(default_factory=list)
     navigations: int = 0
     crash_after_trash_click: bool = False
@@ -118,13 +119,29 @@ class SimPage:
             if item.trashed:
                 els.append(("button", "Restaurer" if f.lang == "fr" else "Restore"))
             else:
-                els.append(("button", "Supprimer" if f.lang == "fr" else "Delete"))
+                els.append(("button", f.trash_label or
+                            ("Supprimer" if f.lang == "fr" else "Delete")))
         if self._dialog:
             els.append(("dialog", self._dialog))
-            if "corbeille" in self._dialog or "trash" in self._dialog:
-                els.append(("button", "Placer dans la corbeille" if f.lang == "fr"
-                            else "Move to trash"))
+            els += [("button", n) for n in self.dialog_buttons()]
         return els
+
+    def dialog_buttons(self) -> list[str]:
+        if not self._dialog:
+            return []
+        fr = self.f.lang == "fr"
+        if "corbeille" in self._dialog or "trash" in self._dialog:
+            return ["Annuler" if fr else "Cancel",
+                    "Placer dans la corbeille" if fr else "Move to trash"]
+        return ["Annuler" if fr else "Cancel", "Supprimer" if fr else "Delete"]
+
+    def click_dialog_button(self, name: str) -> None:
+        if name not in self.dialog_buttons():
+            raise RuntimeError(f"no dialog button {name}")
+        if self.f.sel.trash_confirm.pattern().search(name):
+            self._confirm_trash()
+        else:
+            self._dialog = None
 
     def _state(self) -> str:
         f = self.f
@@ -164,21 +181,24 @@ class SimPage:
         if self.count(sel) == 0:
             raise RuntimeError(f"no element {sel}")
         s = self.f.sel
-        item = self._item()
         if sel == s.trash_button:
             self._dialog = ("Supprimer définitivement ?" if self.f.forbidden_dialog_on_trash
                             else ("Placer dans la corbeille ?" if self.f.lang == "fr"
                                   else "Move to trash?"))
         elif sel == s.trash_confirm:
-            self._dialog = None
-            iid = item_id_from_url(self._url)
-            self.f.trash_calls.append(iid)
-            if self.f.crash_after_trash_click:
-                if item is not None:
-                    item.trashed = True
-                raise SimCrash
-            if item is not None and not self.f.silent_trash_failure:
+            self._confirm_trash()
+
+    def _confirm_trash(self) -> None:
+        item = self._item()
+        self._dialog = None
+        iid = item_id_from_url(self._url)
+        self.f.trash_calls.append(iid)
+        if self.f.crash_after_trash_click:
+            if item is not None:
                 item.trashed = True
+            raise SimCrash
+        if item is not None and not self.f.silent_trash_failure:
+            item.trashed = True
 
     def press(self, keys: str) -> None:
         self._last_key = keys

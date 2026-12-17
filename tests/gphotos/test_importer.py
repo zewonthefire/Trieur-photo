@@ -108,3 +108,50 @@ def test_tgz_refused(gp, tmp_path: Path) -> None:
     p.write_bytes(b"\x1f\x8b")
     with pytest.raises(ImportRefused):
         import_takeout(gp, "t@example.com", [str(p)], E)
+
+
+def test_folder_names_with_special_spaces_are_still_read(tmp_path: Path) -> None:
+    """French exports use non-breaking spaces ("Photos de 2016"); a copy or an extraction
+    tool may turn them into plain spaces, or the reverse: the file is still found."""
+    from trieur.gphotos.takeout import TakeoutSource
+
+    data = synth.jpeg_bytes(7)
+    nb = "Takeout/Google\u00a0Photos/Photos de\u00a02016/IMG 1.jpg"
+    plain = "Takeout/Google Photos/Photos de 2016/IMG 1.jpg"
+    d1 = synth.write_dir(tmp_path / "nbsp", [(nb, data)])
+    d2 = synth.write_dir(tmp_path / "plain", [(plain, data)])
+    z = synth.write_zip(tmp_path / "a.zip", [(nb, data)])
+    assert TakeoutSource(str(d1)).read_bytes(plain) == data
+    assert TakeoutSource(str(d2)).read_bytes(nb) == data
+    assert TakeoutSource(str(z)).read_bytes(plain) == data
+    with pytest.raises(OSError):
+        TakeoutSource(str(d2)).read_bytes("Takeout/Google Photos/Photos de 2017/IMG 1.jpg")
+
+
+def test_a_vanished_takeout_folder_is_given_up_quickly(gp, tmp_path: Path) -> None:
+    import shutil
+
+    from trieur.core.events import ControlToken, LogEvent
+    from trieur.gphotos.matching import GIVE_UP_AFTER, SourceCache, hash_export_files
+
+    entries = []
+    for i in range(GIVE_UP_AFTER + 30):
+        entries += synth.media_with_json("Photos from 2020", f"P{i}.jpg", synth.jpeg_bytes(i), i)
+    d = synth.write_dir(tmp_path / "extracted", entries)
+    import_takeout(gp, "v@example.com", [str(d)], E)
+    for p in (d / P / "Photos from 2020").glob("*.jpg"):
+        p.unlink()  # the export was moved away, its folder stays
+    ids = [int(r[0]) for r in gp.all("SELECT export_id FROM gp_export_file")]
+    logs: list[str] = []
+    sources = SourceCache(gp)
+    try:
+        n = hash_export_files(gp, sources, ids, ControlToken(),
+                              lambda e: logs.append(e.message) if isinstance(e, LogEvent)
+                              else None)
+    finally:
+        sources.close()
+    assert n == 0
+    assert sum("Entrée Takeout illisible" in m for m in logs) == 20
+    assert any("le reste de cette source est ignoré" in m for m in logs)
+    assert any(f"{len(ids)} fichier(s) Takeout illisible(s)" in m for m in logs)
+    shutil.rmtree(d)

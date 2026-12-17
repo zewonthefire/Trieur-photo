@@ -174,15 +174,43 @@ class PlaywrightPage:
         except Exception:  # noqa: BLE001 - page still loading: no text yet
             return ""
 
-    def dialogs(self) -> list[str]:
+    def _visible_dialogs(self) -> list[Any]:
         out = []
-        loc = self._p.get_by_role("dialog")
-        for i in range(loc.count()):
-            d = loc.nth(i)
-            if not d.is_visible():
-                continue
-            out.append(str(d.get_attribute("aria-label") or d.inner_text()[:200] or "?"))
+        for role in ("dialog", "alertdialog"):
+            loc = self._p.get_by_role(role)
+            for i in range(loc.count()):
+                d = loc.nth(i)
+                if d.is_visible():
+                    out.append(d)
         return out
+
+    def dialogs(self) -> list[str]:
+        return [str(d.get_attribute("aria-label") or d.inner_text()[:200] or "?")
+                for d in self._visible_dialogs()]
+
+    def dialog_buttons(self) -> list[str]:
+        out = []
+        for d in self._visible_dialogs():
+            loc = d.get_by_role("button")
+            for i in range(loc.count()):
+                b = loc.nth(i)
+                if b.is_visible():
+                    out.append(str(b.get_attribute("aria-label") or b.inner_text() or "?")
+                               .strip())
+        return out
+
+    def click_dialog_button(self, name: str) -> None:
+        hits = []
+        for d in self._visible_dialogs():
+            loc = d.get_by_role("button")
+            for i in range(loc.count()):
+                b = loc.nth(i)
+                label = str(b.get_attribute("aria-label") or b.inner_text() or "").strip()
+                if b.is_visible() and label == name:
+                    hits.append(b)
+        if len(hits) != 1:
+            raise DriverStop(StopKind.UI_CHANGED, f"bouton « {name} » introuvable dans la boîte")
+        hits[0].click(timeout=15000)
 
     def download(self, trigger: Callable[[], None], target_dir: Path) -> Path:
         with _DOWNLOAD_LOCK:

@@ -63,6 +63,14 @@ class Page(Protocol):
 
     def dialogs(self) -> list[str]: ...
 
+    def dialog_buttons(self) -> list[str]:
+        """Accessible names of the buttons inside the visible dialogs."""
+        ...
+
+    def click_dialog_button(self, name: str) -> None:
+        """Click the one button of a visible dialog with exactly this name."""
+        ...
+
     def download(self, trigger: Callable[[], None], target_dir: Path) -> Path: ...
 
     def wait(self, ms: int) -> None: ...
@@ -281,9 +289,12 @@ class GooglePhotosDriver:
                 return
             self.page.wait(500)
             self._guard()
+        seen = ", ".join(self.page.button_names())[:200] or "aucun"
         if self.page.count(self.sel.viewer_marker) < 1:
-            raise DriverStop(StopKind.UI_CHANGED, "visionneuse non reconnue")
-        raise DriverStop(StopKind.UI_CHANGED, "bouton de mise en corbeille non reconnu")
+            raise DriverStop(StopKind.UI_CHANGED,
+                             f"visionneuse non reconnue (boutons vus : {seen})")
+        raise DriverStop(StopKind.UI_CHANGED,
+                         f"bouton de mise en corbeille non reconnu (boutons vus : {seen})")
 
     # -------------------------------------------------------------- library grid
     def list_library(self, should_stop: Callable[[], bool] | None = None,
@@ -379,9 +390,16 @@ class GooglePhotosDriver:
         if len(dialogs) != 1 or not pat.search(dialogs[0]):
             raise DriverStop(StopKind.UNEXPECTED_DIALOG,
                              " | ".join(dialogs)[:200] or "boîte de confirmation absente")
-        if self.page.count(self.sel.trash_confirm) != 1:
-            raise DriverStop(StopKind.UI_CHANGED, "bouton de confirmation non reconnu")
-        self.page.click(self.sel.trash_confirm)
+        # the confirmation is looked for inside the dialog only: the trash button of the
+        # viewer behind it may carry the very same name
+        names = self.page.dialog_buttons()
+        pat = self.sel.trash_confirm.pattern()
+        found = [n for n in names if pat.search(n.strip())]
+        if len(found) != 1:
+            raise DriverStop(StopKind.UI_CHANGED,
+                             f"bouton de confirmation non reconnu (boutons de la boîte : "
+                             f"{', '.join(names)[:150] or 'aucun'})")
+        self.page.click_dialog_button(found[0])
         self.page.wait(self.settle_ms)
         if self.page.dialogs():
             raise DriverStop(StopKind.UNEXPECTED_DIALOG, " | ".join(self.page.dialogs())[:200])

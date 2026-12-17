@@ -63,7 +63,8 @@ SETS: dict[str, SelectorSet] = {
         download_button=Sel("menuitem", r"^Télécharger"),
         trash_button=Sel("button", r"^(Supprimer|Placer dans la corbeille|Mettre à la corbeille)$"),
         trash_dialog=Sel("dialog", r"corbeille"),
-        trash_confirm=Sel("button", r"^Placer dans la corbeille$"),
+        trash_confirm=Sel("button", r"^(Placer dans la corbeille|Mettre à la corbeille|"
+                                    r"Déplacer vers la corbeille)$"),
         restore_button=Sel("button", r"^Restaurer$"),
         trash_url="https://photos.google.com/trash",
     ),
@@ -80,7 +81,7 @@ SETS: dict[str, SelectorSet] = {
         download_button=Sel("menuitem", r"^Download"),
         trash_button=Sel("button", r"^(Delete|Move to trash|Move to bin)$"),
         trash_dialog=Sel("dialog", r"trash"),
-        trash_confirm=Sel("button", r"^Move to trash$"),
+        trash_confirm=Sel("button", r"^(Move to trash|Move to bin)$"),
         restore_button=Sel("button", r"^Restore$"),
         trash_url="https://photos.google.com/trash",
     ),
