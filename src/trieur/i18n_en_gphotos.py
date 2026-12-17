@@ -760,4 +760,10 @@ EN_GPHOTOS: dict[str, str] = {
     "source est ignoré.":
         "Takeout source {}: none of the first {} files can be read, the rest of this source "
         "is skipped.",
+    "bouton « {} » introuvable dans la boîte": "button \"{}\" not found in the dialog",
+    "bouton de mise en corbeille non reconnu (boutons vus : {})":
+        "trash button not recognised (buttons seen: {})",
+    "bouton de confirmation non reconnu (boutons de la boîte : {})":
+        "confirmation button not recognised (buttons of the dialog: {})",
+    "visionneuse non reconnue (boutons vus : {})": "viewer not recognised (buttons seen: {})",
 }
