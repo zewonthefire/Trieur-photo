@@ -53,6 +53,7 @@ class MatchResult:
 
 
 MAX_LOGGED_UNREADABLE = 20
+GIVE_UP_AFTER = 50  # unreadable files in a row, from the start of one source
 
 
 class SourceCache:
@@ -218,6 +219,9 @@ def hash_export_files(gp: GPStore, sources: SourceCache, export_ids: list[int],
     n = 0
     unreadable = 0
     seen: dict[tuple[int, str], str] = {}
+    # a source whose first files all fail is given up at once (moved or deleted export)
+    tried: dict[int, list[int]] = {}  # archive -> [readable, unreadable]
+    given_up: set[int] = set()
     batch: list[tuple[str, int]] = []
 
     def flush() -> None:
@@ -232,15 +236,31 @@ def hash_export_files(gp: GPStore, sources: SourceCache, export_ids: list[int],
             key = (int(r["archive_id"]), r["inner_path"])
             digest = seen.get(key)
             if digest is None:
+                aid = int(r["archive_id"])
+                counts = tried.setdefault(aid, [0, 0])
+                if aid in given_up:
+                    unreadable += 1
+                    progress.advance(1, int(r["size"]))
+                    continue
                 try:
-                    digest = sources.get(int(r["archive_id"])).sha256(r["inner_path"])
+                    digest = sources.get(aid).sha256(r["inner_path"])
                 except (OSError, TakeoutError, ValueError) as exc:
                     unreadable += 1
+                    counts[1] += 1
                     if unreadable <= MAX_LOGGED_UNREADABLE:
                         sink(LogEvent("warning", f"Entrée Takeout illisible : {exc}",
                                       r["inner_path"]))
+                    if counts == [0, GIVE_UP_AFTER]:
+                        given_up.add(aid)
+                        where = gp.scalar("SELECT path FROM gp_archive WHERE archive_id=?",
+                                          (aid,), "")
+                        sink(LogEvent("error", f"Source Takeout {where} : aucun des "
+                                               f"{GIVE_UP_AFTER} premiers fichiers n'est "
+                                               f"lisible, le reste de cette source est "
+                                               f"ignoré."))
                     progress.advance(1, int(r["size"]))
                     continue
+                counts[0] += 1
                 seen[key] = digest
             batch.append((digest, int(r["export_id"])))
             if len(batch) >= 500:
